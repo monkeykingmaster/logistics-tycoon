@@ -1,0 +1,32 @@
+{
+  "app": {
+    "title": "Logistics Tycoon",
+    "tagline": "Supply chain management simulator",
+    "version": "v0.1.0-alpha · 2026"
+  },
+  "menu": {
+    "newGame": "New Game",
+    "continue": "Continue",
+    "teacherCabinet": "Teacher Cabinet"
+  },
+  "common": {
+    "back": "Back",
+    "backToMenu": "← Back to menu",
+    "loading": "Loading...",
+    "pause": "Pause",
+    "play": "Play",
+    "save": "Save",
+    "cancel": "Cancel"
+  },
+  "game": {
+    "placeholder": "Gameplay will appear here",
+    "comingSoon": "Coming in future updates"
+  },
+  "teacher": {
+    "title": "Teacher Cabinet",
+    "placeholder": "Teacher dashboard will appear here",
+    "students": "Students",
+    "dashboard": "Dashboard",
+    "scenarios": "Scenarios"
+  }
+}

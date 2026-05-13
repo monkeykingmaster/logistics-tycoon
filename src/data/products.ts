@@ -1,0 +1,36 @@
+import type { Product } from '@/core/types';
+
+export const PRODUCTS: Product[] = [
+  { id: 'p-a-01', name: 'Смартфон', category: 'A', basePrice: 45000, volume: 0.05, leadTimeDays: 14, demandVariability: 'Y' },
+  { id: 'p-a-02', name: 'Ноутбук', category: 'A', basePrice: 80000, volume: 0.1, leadTimeDays: 18, demandVariability: 'Y' },
+  { id: 'p-a-03', name: 'Планшет', category: 'A', basePrice: 35000, volume: 0.07, leadTimeDays: 14, demandVariability: 'Y' },
+  { id: 'p-a-04', name: 'Смарт-часы', category: 'A', basePrice: 18000, volume: 0.03, leadTimeDays: 14, demandVariability: 'Z' },
+  { id: 'p-a-05', name: 'Гарнитура', category: 'A', basePrice: 9000, volume: 0.04, leadTimeDays: 10, demandVariability: 'X' },
+  { id: 'p-a-06', name: 'Wi-Fi роутер', category: 'A', basePrice: 6500, volume: 0.05, leadTimeDays: 12, demandVariability: 'X' },
+  { id: 'p-a-07', name: 'Монитор', category: 'A', basePrice: 28000, volume: 0.15, leadTimeDays: 16, demandVariability: 'Y' },
+  { id: 'p-a-08', name: 'SSD-накопитель', category: 'A', basePrice: 7000, volume: 0.02, leadTimeDays: 10, demandVariability: 'X' },
+  { id: 'p-a-09', name: 'Камера', category: 'A', basePrice: 55000, volume: 0.08, leadTimeDays: 18, demandVariability: 'Z' },
+  { id: 'p-a-10', name: 'Графический планшет', category: 'A', basePrice: 22000, volume: 0.06, leadTimeDays: 14, demandVariability: 'Z' },
+
+  { id: 'p-b-01', name: 'Электрочайник', category: 'B', basePrice: 2500, volume: 0.12, leadTimeDays: 8, demandVariability: 'X' },
+  { id: 'p-b-02', name: 'Мультиварка', category: 'B', basePrice: 6500, volume: 0.18, leadTimeDays: 10, demandVariability: 'Y' },
+  { id: 'p-b-03', name: 'Утюг', category: 'B', basePrice: 3000, volume: 0.08, leadTimeDays: 8, demandVariability: 'X' },
+  { id: 'p-b-04', name: 'Фен', category: 'B', basePrice: 2200, volume: 0.06, leadTimeDays: 8, demandVariability: 'X' },
+  { id: 'p-b-05', name: 'Тостер', category: 'B', basePrice: 2800, volume: 0.1, leadTimeDays: 8, demandVariability: 'Y' },
+  { id: 'p-b-06', name: 'Блендер', category: 'B', basePrice: 4200, volume: 0.12, leadTimeDays: 10, demandVariability: 'Y' },
+  { id: 'p-b-07', name: 'Микроволновка', category: 'B', basePrice: 7500, volume: 0.25, leadTimeDays: 12, demandVariability: 'Y' },
+  { id: 'p-b-08', name: 'Пылесос', category: 'B', basePrice: 12000, volume: 0.3, leadTimeDays: 12, demandVariability: 'Y' },
+  { id: 'p-b-09', name: 'Обогреватель', category: 'B', basePrice: 3500, volume: 0.2, leadTimeDays: 10, demandVariability: 'Z' },
+  { id: 'p-b-10', name: 'Увлажнитель', category: 'B', basePrice: 4500, volume: 0.15, leadTimeDays: 10, demandVariability: 'Z' },
+
+  { id: 'p-c-01', name: 'Гречка (1 кг)', category: 'C', basePrice: 90, volume: 0.002, leadTimeDays: 4, demandVariability: 'X' },
+  { id: 'p-c-02', name: 'Рис (1 кг)', category: 'C', basePrice: 110, volume: 0.002, leadTimeDays: 4, demandVariability: 'X' },
+  { id: 'p-c-03', name: 'Мука (1 кг)', category: 'C', basePrice: 75, volume: 0.002, leadTimeDays: 4, demandVariability: 'X' },
+  { id: 'p-c-04', name: 'Сахар (1 кг)', category: 'C', basePrice: 80, volume: 0.002, leadTimeDays: 4, demandVariability: 'X' },
+  { id: 'p-c-05', name: 'Соль (1 кг)', category: 'C', basePrice: 35, volume: 0.002, leadTimeDays: 4, demandVariability: 'X' },
+  { id: 'p-c-06', name: 'Подсолнечное масло (1 л)', category: 'C', basePrice: 140, volume: 0.003, leadTimeDays: 5, demandVariability: 'X' },
+  { id: 'p-c-07', name: 'Мыло', category: 'C', basePrice: 60, volume: 0.001, leadTimeDays: 6, demandVariability: 'X' },
+  { id: 'p-c-08', name: 'Шампунь', category: 'C', basePrice: 280, volume: 0.004, leadTimeDays: 6, demandVariability: 'Y' },
+  { id: 'p-c-09', name: 'Туалетная бумага (4 рул.)', category: 'C', basePrice: 180, volume: 0.01, leadTimeDays: 5, demandVariability: 'X' },
+  { id: 'p-c-10', name: 'Стиральный порошок (3 кг)', category: 'C', basePrice: 520, volume: 0.008, leadTimeDays: 6, demandVariability: 'Y' },
+];

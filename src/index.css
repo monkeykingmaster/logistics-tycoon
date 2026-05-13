@@ -1,0 +1,76 @@
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 39 67% 95%;
+    --foreground: 217 44% 17%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 217 44% 17%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 217 44% 17%;
+
+    --primary: 22 100% 62%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 217 44% 30%;
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 39 30% 88%;
+    --muted-foreground: 217 20% 40%;
+
+    --accent: 22 100% 62%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 354 78% 56%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 39 30% 80%;
+    --input: 39 30% 80%;
+    --ring: 22 100% 62%;
+
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: 217 44% 10%;
+    --foreground: 39 67% 95%;
+    --card: 217 44% 14%;
+    --card-foreground: 39 67% 95%;
+    --popover: 217 44% 14%;
+    --popover-foreground: 39 67% 95%;
+    --primary: 22 100% 62%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 217 30% 25%;
+    --secondary-foreground: 39 67% 95%;
+    --muted: 217 30% 20%;
+    --muted-foreground: 39 30% 70%;
+    --accent: 22 100% 62%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 354 78% 56%;
+    --destructive-foreground: 0 0% 100%;
+    --border: 217 30% 25%;
+    --input: 217 30% 25%;
+    --ring: 22 100% 62%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+  body {
+    @apply bg-brand-cream text-foreground font-sans antialiased;
+    font-feature-settings: 'rlig' 1, 'calt' 1;
+  }
+}

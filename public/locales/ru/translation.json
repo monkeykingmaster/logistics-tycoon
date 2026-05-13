@@ -1,0 +1,32 @@
+{
+  "app": {
+    "title": "Logistics Tycoon",
+    "tagline": "Симулятор управления цепями поставок",
+    "version": "v0.1.0-alpha · 2026"
+  },
+  "menu": {
+    "newGame": "Новая игра",
+    "continue": "Продолжить",
+    "teacherCabinet": "Кабинет преподавателя"
+  },
+  "common": {
+    "back": "Назад",
+    "backToMenu": "← Назад в меню",
+    "loading": "Загрузка...",
+    "pause": "Пауза",
+    "play": "Играть",
+    "save": "Сохранить",
+    "cancel": "Отмена"
+  },
+  "game": {
+    "placeholder": "Здесь будет игровой процесс",
+    "comingSoon": "Появится в следующих обновлениях"
+  },
+  "teacher": {
+    "title": "Кабинет преподавателя",
+    "placeholder": "Здесь будет панель преподавателя",
+    "students": "Студенты",
+    "dashboard": "Дашборд",
+    "scenarios": "Сценарии"
+  }
+}
