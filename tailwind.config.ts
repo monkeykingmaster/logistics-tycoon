@@ -17,6 +17,7 @@ const config: Config = {
         'brand-blue': '#2B4570',
         'brand-red': '#E63946',
         'brand-green': '#52B788',
+        'brand-yellow': '#FFD166',
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',

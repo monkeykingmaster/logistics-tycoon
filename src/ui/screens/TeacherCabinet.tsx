@@ -1,47 +1,43 @@
-import { useTranslation } from 'react-i18next';
-import { Button } from '@/ui/components/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/ui/components/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/components/tabs';
-import { useGameStore } from '@/store/gameStore';
+import { useEffect } from 'react';
+import { TeacherSidebar } from '@/ui/teacher/TeacherSidebar';
+import { DemoModeBadge } from '@/ui/teacher/DemoModeBadge';
+import { DashboardSection } from '@/ui/teacher/sections/DashboardSection';
+import { StudentsSection } from '@/ui/teacher/sections/StudentsSection';
+import { ScenariosSection } from '@/ui/teacher/sections/ScenariosSection';
+import { GradingSection } from '@/ui/teacher/sections/GradingSection';
+import { ExportSection } from '@/ui/teacher/sections/ExportSection';
+import { SettingsSection } from '@/ui/teacher/sections/SettingsSection';
+import { useTeacherStore } from '@/store/teacherStore';
 
 export function TeacherCabinet() {
-  const { t } = useTranslation();
-  const setScreen = useGameStore((s) => s.setScreen);
+  const section = useTeacherStore((s) => s.currentSection);
+  const isLoaded = useTeacherStore((s) => s.isLoaded);
+  const initialize = useTeacherStore((s) => s.initialize);
+
+  useEffect(() => {
+    void initialize();
+  }, [initialize]);
+
+  if (!isLoaded) {
+    return (
+      <div className="flex h-screen w-full items-center justify-center bg-brand-cream">
+        <p className="text-sm text-brand-blue/60">Загрузка демо-данных…</p>
+      </div>
+    );
+  }
 
   return (
-    <div className="min-h-screen w-full bg-brand-cream p-8">
-      <div className="mx-auto max-w-5xl">
-        <div className="mb-6 flex items-center justify-between">
-          <Button variant="ghost" onClick={() => setScreen('menu')}>
-            {t('common.backToMenu')}
-          </Button>
-          <h1 className="text-2xl font-bold text-brand-blue">{t('teacher.title')}</h1>
-        </div>
-        <Card>
-          <CardHeader>
-            <CardTitle>{t('teacher.placeholder')}</CardTitle>
-            <CardDescription>{t('game.comingSoon')}</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Tabs defaultValue="students">
-              <TabsList>
-                <TabsTrigger value="students">{t('teacher.students')}</TabsTrigger>
-                <TabsTrigger value="dashboard">{t('teacher.dashboard')}</TabsTrigger>
-                <TabsTrigger value="scenarios">{t('teacher.scenarios')}</TabsTrigger>
-              </TabsList>
-              <TabsContent value="students" className="text-sm text-muted-foreground">
-                Список из 20 студентов (Faker.js) появится в Промпте 6.
-              </TabsContent>
-              <TabsContent value="dashboard" className="text-sm text-muted-foreground">
-                Графики активности (Recharts) появятся в Промпте 6.
-              </TabsContent>
-              <TabsContent value="scenarios" className="text-sm text-muted-foreground">
-                Конструктор сценариев — мокап в Промпте 6.
-              </TabsContent>
-            </Tabs>
-          </CardContent>
-        </Card>
-      </div>
+    <div className="relative z-10 flex h-screen w-full bg-brand-cream">
+      <TeacherSidebar />
+      <main className="flex-1 overflow-auto p-6">
+        {section === 'dashboard' && <DashboardSection />}
+        {section === 'students' && <StudentsSection />}
+        {section === 'scenarios' && <ScenariosSection />}
+        {section === 'grading' && <GradingSection />}
+        {section === 'export' && <ExportSection />}
+        {section === 'settings' && <SettingsSection />}
+      </main>
+      <DemoModeBadge />
     </div>
   );
 }

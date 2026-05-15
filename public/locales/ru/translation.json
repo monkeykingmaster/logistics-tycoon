@@ -334,6 +334,130 @@
     "placeholder": "Здесь будет панель преподавателя",
     "students": "Студенты",
     "dashboard": "Дашборд",
-    "scenarios": "Сценарии"
+    "scenarios": "Сценарии",
+    "sidebar": {
+      "role": "Преподаватель",
+      "course": "Курс «Логистика и УЦП»",
+      "backToMenu": "← В главное меню"
+    },
+    "nav": {
+      "dashboard": "📊 Главная",
+      "students": "🎓 Студенты",
+      "scenarios": "🎬 Конструктор сценариев",
+      "grading": "📐 Оценивание",
+      "export": "📥 Экспорт",
+      "settings": "⚙️ Настройки"
+    },
+    "demoMode": {
+      "label": "Демо-режим",
+      "tooltip": "В продакшн-версии данные подгружаются из вашей LMS через LTI 1.3. Сейчас вся аналитика синтетическая (seed=42)."
+    },
+    "dashboard": {
+      "title": "Главная",
+      "semester": "Семестр 2 / 2025-2026",
+      "totalStudents": "Всего студентов",
+      "twoGroups": "Двух групп",
+      "avgGrade": "Средний балл",
+      "outOf5": "из 5",
+      "activeSessionsWeek": "Сессий за неделю",
+      "completed": "Завершили практикум",
+      "activityChart": "Активность класса за 30 дней",
+      "topStudents": "Лучшие студенты",
+      "gradeDistribution": "Распределение оценок",
+      "needsAttention": "Требуют внимания",
+      "noNeedsAttention": "Все студенты в норме",
+      "recentActivity": "Недавняя активность"
+    },
+    "students": {
+      "title": "Студенты",
+      "exportList": "Экспорт списка",
+      "exportToast": "Список студентов экспортирован (демо-режим)",
+      "searchPlaceholder": "Поиск по ФИО или зачётке",
+      "allGroups": "Все группы",
+      "allPerformance": "Все категории",
+      "shown": "Показано {{n}} из {{total}}",
+      "col": {
+        "name": "ФИО",
+        "group": "Группа",
+        "bookNo": "Зачётка",
+        "sessions": "Сессий",
+        "grade": "Оценка",
+        "bestValuation": "Лучшая стоимость",
+        "playtime": "Время игры",
+        "lastActive": "Последняя активность"
+      }
+    },
+    "performance": {
+      "top": "Лучшие",
+      "average": "Средние",
+      "struggling": "Отстающие"
+    },
+    "profile": {
+      "pickStudent": "Выберите студента из списка",
+      "backToList": "Назад к списку",
+      "sessions": "Сессий сыграно",
+      "reactionTime": "Время реакции (средн.)",
+      "formulaUsage": "Использование формул",
+      "tabs": {
+        "progress": "Прогресс",
+        "sessions": "Сессии",
+        "errors": "Лог ошибок",
+        "grade": "Оценка"
+      },
+      "valuationBySession": "Финальная стоимость по сессиям",
+      "noCompletedSessions": "Нет завершённых сессий",
+      "skillsRadar": "Навыки",
+      "sessionsTbl": {
+        "date": "Дата",
+        "scenario": "Сценарий",
+        "outcome": "Результат",
+        "months": "Мес.",
+        "valuation": "Стоимость",
+        "mistakes": "Ошибок",
+        "duration": "Время"
+      },
+      "outcome": {
+        "victory": "Победа",
+        "bankruptcy": "Банкротство",
+        "incomplete": "Не завершён"
+      },
+      "errorAggregates": "Ошибки по типам",
+      "errorPie": "Распределение ошибок",
+      "recommendations": "Рекомендации",
+      "gradeDecomp": {
+        "financial": "Финансовый результат",
+        "risk": "Управление рисками",
+        "tools": "Использование инструментов",
+        "speed": "Скорость решений"
+      },
+      "adjustGrade": "Скорректировать вручную",
+      "adjustGradeToast": "Ручная корректировка оценки (демо-режим)"
+    },
+    "scenarios": {
+      "title": "Конструктор сценариев",
+      "create": "Создать сценарий"
+    },
+    "grading": {
+      "title": "Система оценивания",
+      "rangesHeader": "Карта соответствия результат → оценка",
+      "weightsHeader": "Веса критериев",
+      "recalc": "Пересчитать оценки группы",
+      "applyToCourse": "Применить ко всему курсу",
+      "reset": "Сбросить к рекомендуемым"
+    },
+    "export": {
+      "title": "Экспорт данных",
+      "logHeader": "Журнал экспортов"
+    },
+    "settings": {
+      "title": "Настройки",
+      "profile": "Профиль преподавателя",
+      "groups": "Управление группами",
+      "integrations": "Интеграции",
+      "demoData": "Демо-данные",
+      "regenerate": "Сгенерировать новые демо-данные",
+      "loadDemoClass": "Загрузить тестовый класс",
+      "factoryReset": "Сбросить всё к заводским"
+    }
   }
 }

@@ -334,6 +334,130 @@
     "placeholder": "Teacher dashboard will appear here",
     "students": "Students",
     "dashboard": "Dashboard",
-    "scenarios": "Scenarios"
+    "scenarios": "Scenarios",
+    "sidebar": {
+      "role": "Teacher",
+      "course": "Course «Logistics & SCM»",
+      "backToMenu": "← Main menu"
+    },
+    "nav": {
+      "dashboard": "📊 Dashboard",
+      "students": "🎓 Students",
+      "scenarios": "🎬 Scenarios",
+      "grading": "📐 Grading",
+      "export": "📥 Export",
+      "settings": "⚙️ Settings"
+    },
+    "demoMode": {
+      "label": "Demo mode",
+      "tooltip": "Production version pulls data from your LMS via LTI 1.3. All analytics here are synthetic (seed=42)."
+    },
+    "dashboard": {
+      "title": "Dashboard",
+      "semester": "Semester 2 / 2025-2026",
+      "totalStudents": "Total students",
+      "twoGroups": "Two groups",
+      "avgGrade": "Avg grade",
+      "outOf5": "of 5",
+      "activeSessionsWeek": "Sessions this week",
+      "completed": "Completed practicum",
+      "activityChart": "Class activity, last 30 days",
+      "topStudents": "Top students",
+      "gradeDistribution": "Grade distribution",
+      "needsAttention": "Needs attention",
+      "noNeedsAttention": "All students on track",
+      "recentActivity": "Recent activity"
+    },
+    "students": {
+      "title": "Students",
+      "exportList": "Export list",
+      "exportToast": "Student list exported (demo)",
+      "searchPlaceholder": "Search by name or ID",
+      "allGroups": "All groups",
+      "allPerformance": "All categories",
+      "shown": "Shown {{n}} of {{total}}",
+      "col": {
+        "name": "Name",
+        "group": "Group",
+        "bookNo": "ID",
+        "sessions": "Sessions",
+        "grade": "Grade",
+        "bestValuation": "Best valuation",
+        "playtime": "Playtime",
+        "lastActive": "Last active"
+      }
+    },
+    "performance": {
+      "top": "Top",
+      "average": "Average",
+      "struggling": "Struggling"
+    },
+    "profile": {
+      "pickStudent": "Select a student",
+      "backToList": "Back to list",
+      "sessions": "Sessions played",
+      "reactionTime": "Reaction time (avg)",
+      "formulaUsage": "Formula usage",
+      "tabs": {
+        "progress": "Progress",
+        "sessions": "Sessions",
+        "errors": "Errors",
+        "grade": "Grade"
+      },
+      "valuationBySession": "Final valuation by session",
+      "noCompletedSessions": "No completed sessions",
+      "skillsRadar": "Skills",
+      "sessionsTbl": {
+        "date": "Date",
+        "scenario": "Scenario",
+        "outcome": "Outcome",
+        "months": "Mo.",
+        "valuation": "Valuation",
+        "mistakes": "Mistakes",
+        "duration": "Duration"
+      },
+      "outcome": {
+        "victory": "Victory",
+        "bankruptcy": "Bankrupt",
+        "incomplete": "Incomplete"
+      },
+      "errorAggregates": "Errors by type",
+      "errorPie": "Error breakdown",
+      "recommendations": "Recommendations",
+      "gradeDecomp": {
+        "financial": "Financial result",
+        "risk": "Risk management",
+        "tools": "Tool usage",
+        "speed": "Decision speed"
+      },
+      "adjustGrade": "Adjust manually",
+      "adjustGradeToast": "Manual grade override (demo)"
+    },
+    "scenarios": {
+      "title": "Scenarios",
+      "create": "Create scenario"
+    },
+    "grading": {
+      "title": "Grading",
+      "rangesHeader": "Result → grade map",
+      "weightsHeader": "Criteria weights",
+      "recalc": "Recalculate group grades",
+      "applyToCourse": "Apply to whole course",
+      "reset": "Reset to recommended"
+    },
+    "export": {
+      "title": "Export",
+      "logHeader": "Export log"
+    },
+    "settings": {
+      "title": "Settings",
+      "profile": "Teacher profile",
+      "groups": "Group management",
+      "integrations": "Integrations",
+      "demoData": "Demo data",
+      "regenerate": "Regenerate demo data",
+      "loadDemoClass": "Load demo class",
+      "factoryReset": "Reset to defaults"
+    }
   }
 }
