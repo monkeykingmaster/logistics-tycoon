@@ -6,15 +6,64 @@ export type GameSpeed = 'paused' | 'normal' | 'fast' | 'ultra';
 export type GameStatus = 'menu' | 'playing' | 'paused' | 'victory' | 'gameover';
 export type Screen = 'menu' | 'game' | 'teacher';
 export type ToastType = 'info' | 'success' | 'warning' | 'error';
+export type TransportModeType = 'truck' | 'rail' | 'sea';
+export type ActiveView = 'warehouse' | 'map';
 
-export interface City {
+export interface CityNode {
   id: string;
   name: string;
+  nameEn: string;
   lat: number;
   lon: number;
   demandMultiplier: number;
-  riskMultiplier: number;
-  isStart?: boolean;
+  /** 0..1 — feeds into event probability later */
+  riskLevel: number;
+  hasRail: boolean;
+  hasPort: boolean;
+  isPlayerHub: boolean;
+}
+
+/** Backward-compatible alias for older code. */
+export type City = CityNode;
+
+export interface TransportMode {
+  type: TransportModeType;
+  /** km/h */
+  speed: number;
+  /** ₽ per km per ton */
+  costPerKmTon: number;
+  /** maximum cargo on a single run, tons */
+  capacityTons: number;
+  /** fixed dispatch cost, ₽ */
+  fixedCost: number;
+  /** 0..1 probability of on-time delivery */
+  reliability: number;
+}
+
+export interface Route {
+  id: string;
+  fromCityId: string;
+  toCityId: string;
+  distanceKm: number;
+  availableModes: TransportModeType[];
+}
+
+export type ShipmentStatus = 'in-transit' | 'delivered' | 'failed';
+
+export interface Shipment {
+  id: string;
+  fromCityId: string;
+  toCityId: string;
+  routeId: string;
+  mode: TransportModeType;
+  cargoTons: number;
+  cargoDescription: string;
+  /** ISO timestamp */
+  departureTime: string;
+  /** ISO timestamp */
+  arrivalTime: string;
+  status: ShipmentStatus;
+  cost: number;
 }
 
 export interface Product {
@@ -189,6 +238,10 @@ export interface GameState {
   warehouses: Warehouse[];
   activeWarehouseId: string;
   buildMode: BuildModeState;
+  activeView: ActiveView;
+  shipments: Shipment[];
+  selectedCityId: string | null;
+  selectedRouteId: string | null;
 }
 
 export interface SaveData {

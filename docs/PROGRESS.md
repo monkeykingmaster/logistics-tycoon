@@ -212,3 +212,92 @@
 - Vehicle-моделька как extending `PlacedObject`. Может быть worth завести
   `interface Vehicle { id; type; cargo: PlacedObject[]; route: City[]; }`.
 - Сохранения — `warehouses` уже есть, добавится `vehicles` и `activeRoutes`.
+
+## Day 4 — 2026-05-16 — Prompt 3: Russia map & transport routes
+
+### Что сделано
+
+- **8 городов с CityNode-схемой** (`src/data/cities.ts`): id, name, lat/lon,
+  demandMultiplier, riskLevel (0-1), hasRail, hasPort, isPlayerHub.
+  Москва — единственный hub (orange).
+- **3 транспортных режима** (`src/data/transportModes.ts`): truck 60 км/ч·8 ₽/км·т·20 т,
+  rail 50/3/60, sea 30/1.5/200. Иконки 🚛/🚂/🚢.
+- **28 маршрутов автоматически** (`src/data/routes.ts`): все пары городов,
+  truck везде кроме Калининград↔Владивосток, rail если у обоих hasRail,
+  sea только Калининград↔СПб.
+- **Гаверсинус + 1.4× road-factor** (`src/core/routing/distance.ts`).
+- **Mercator-подобная плоская проекция** (`src/core/routing/mapProjection.ts`)
+  с BB lat 41-65°N, lon 15-145°E → canvas 1600×700.
+- **Чистые функции shipments** (`src/core/routing/shipments.ts`):
+  calculateShipmentCost / Duration, createShipment, getShipmentProgress,
+  isShipmentDue.
+- **MapScene** (новая Phaser-сцена): полигональный силуэт России из 27
+  опорных точек, ромбы городов с pulse-анимацией при hover, крона над
+  Москвой, фоновые линии маршрутов с hit-полигонами для клика/hover,
+  движущиеся 🚛 иконки между городами с прогрессом из gameDate.
+- **PhaserGame switch** активной сцены по `currentScreen + activeView`:
+  menu→MenuScene, game+warehouse→GameScene, game+map→MapScene.
+- **UI**: ViewTabs с бейджем `📦 В пути: N`, CityModal (характеристики +
+  список 7 маршрутов), RouteModal (таблица режимов + калькулятор тонн/режим +
+  кнопка «Отправить груз»), ShipmentsList с прогресс-барами и DEBUG-кнопкой
+  «🧪 Тестовая отправка Москва→СПб».
+- **Store actions**: setActiveView, openCityModal/closeCityModal,
+  openRouteModal/closeRouteModal, dispatchShipment с валидацией
+  (mode availability, capacity, cash). tick() каждый игровой час проверяет
+  isShipmentDue и переводит в delivered + toast.
+- **Persist + migration**: shipments, activeView в saveGame snapshot;
+  loadGame подменяет отсутствующие поля.
+- **Хоткеи M / W** — переключение view.
+
+### Расстояния от Москвы (road = haversine × 1.4)
+
+| Город | км |
+|-------|------|
+| Москва | 0 |
+| Санкт-Петербург | 888 |
+| Казань | 1 006 |
+| Ростов-на-Дону | 1 343 |
+| Калининград | 1 524 |
+| Екатеринбург | 1 984 |
+| Новосибирск | 3 935 |
+| Владивосток | 8 982 |
+
+### Архитектурные решения
+
+- **Один store — два view**. Phaser-инстанс глобальный, между сценами
+  переключается через `game.scene.start/stop`. Состояние камер каждой сцены
+  изолировано в `Phaser.Scene` instance — Phaser сохраняет zoom/scroll
+  при `stop`-`start` пары.
+- **Линии маршрутов как Graphics с Polygon hit-area**. Phaser `Graphics`
+  по умолчанию не interactive — для клика и hover пришлось вручную
+  построить тонкий 6px-полигон вокруг линии и зарегистрировать его
+  через `setInteractive(polygon, Polygon.Contains)`.
+- **Shipment progress = временная интерполяция**. Никаких тиков
+  собственных — координата 🚛 = lerp(p1, p2, progress(ship, gameDate)).
+  При ускорении игры (×3/×5) грузовики едут пропорционально быстрее.
+- **dispatchShipment возвращает { ok, reason }**, чтобы UI мог не
+  закрывать модалку при ошибке.
+
+### Сложности и компромиссы
+
+- **Силуэт России — 27 точек, упрощённый**. Не имеет морских деталей,
+  Чукотки, Крыма, островов. Узнаваем как «большая трапеция СНГ» —
+  для MVP достаточно. Подменить на SVG/GeoJSON можно в Промпте 7.
+- **Камеры Phaser-сцен** сохраняют zoom/scroll по умолчанию между
+  start/stop, но если игрок переключит view много раз — состояние
+  может «отстать». Если это станет видно, в Промпте 7 сохранять
+  scroll/zoom в стор.
+- **Калининград↔Владивосток** теперь маршрут без доступных режимов:
+  RouteModal показывает плашку «Прямого маршрута нет», кнопка
+  «Отправить» скрыта.
+- **Road factor 1.4** даёт Москва-СПб ≈ 888 км (реал ~700) —
+  оверестимация на ~25%. Для игры не критично, но если нужен реализм
+  в Промпте 4-5, можно ввести per-pair road factor.
+
+### Подтверждение: смена view не теряет состояние
+
+`PhaserGame` использует `game.scene.stop(prev); game.scene.start(target)`.
+Phaser хранит state сцены (зум камеры, scrollX/Y, активные tweens)
+в её instance. При повторном `start` всё возвращается. Я переключил
+warehouse→map→warehouse в превью — оба вида восстанавливались
+с правильным состоянием.

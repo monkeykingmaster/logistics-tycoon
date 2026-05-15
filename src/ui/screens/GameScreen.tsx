@@ -6,6 +6,10 @@ import { BuildButton } from '@/ui/warehouse/BuildButton';
 import { BuildSidebar } from '@/ui/warehouse/BuildSidebar';
 import { CapacityBar } from '@/ui/warehouse/CapacityBar';
 import { DebugPalletControls } from '@/ui/warehouse/DebugPalletControls';
+import { ViewTabs } from '@/ui/map/ViewTabs';
+import { CityModal } from '@/ui/map/CityModal';
+import { RouteModal } from '@/ui/map/RouteModal';
+import { ShipmentsList } from '@/ui/map/ShipmentsList';
 import { useGameStore } from '@/store/gameStore';
 import { gameClock } from '@/core/time/GameClock';
 import type { GameSpeed } from '@/core/types';
@@ -24,6 +28,8 @@ export function GameScreen() {
   const buildActive = useGameStore((s) => s.buildMode.isActive);
   const enterBuild = useGameStore((s) => s.enterBuildMode);
   const exitBuild = useGameStore((s) => s.exitBuildMode);
+  const view = useGameStore((s) => s.activeView);
+  const setView = useGameStore((s) => s.setActiveView);
 
   const [pauseOpen, setPauseOpen] = useState(false);
 
@@ -45,7 +51,7 @@ export function GameScreen() {
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const target = e.target as HTMLElement | null;
-      if (target && /^(INPUT|TEXTAREA)$/.test(target.tagName)) return;
+      if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
 
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -56,15 +62,30 @@ export function GameScreen() {
         setPauseOpen((open) => !open);
         return;
       }
+
       if (e.key === 'b' || e.key === 'B' || e.key === 'и' || e.key === 'И') {
-        if (!buildActive && (status === 'playing' || status === 'paused')) {
+        if (!buildActive && view === 'warehouse' && (status === 'playing' || status === 'paused')) {
           e.preventDefault();
           enterBuild();
           return;
         }
       }
+
+      // View switching hotkeys
+      if (e.key === 'm' || e.key === 'M' || e.key === 'ь' || e.key === 'Ь') {
+        e.preventDefault();
+        setView('map');
+        return;
+      }
+      if (e.key === 'w' || e.key === 'W' || e.key === 'ц' || e.key === 'Ц') {
+        // Don't shadow Space; just letter W
+        e.preventDefault();
+        setView('warehouse');
+        return;
+      }
+
       if (status !== 'playing' && status !== 'paused') return;
-      if (buildActive) return; // suppress speed hotkeys in build mode
+      if (buildActive) return;
 
       if (e.code === 'Space') {
         e.preventDefault();
@@ -79,17 +100,31 @@ export function GameScreen() {
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [status, setSpeed, togglePause, buildActive, enterBuild, exitBuild]);
+  }, [status, setSpeed, togglePause, buildActive, enterBuild, exitBuild, view, setView]);
+
+  const isWarehouse = view === 'warehouse';
+  const isMap = view === 'map';
 
   return (
     <div className="pointer-events-none absolute inset-0 z-10">
       <div className="pointer-events-auto">
         <HUD onMenuClick={() => setPauseOpen(true)} />
       </div>
-      <BuildButton />
-      <BuildSidebar />
-      <CapacityBar />
-      <DebugPalletControls />
+      <ViewTabs />
+
+      {isWarehouse && (
+        <>
+          <BuildButton />
+          <BuildSidebar />
+          <CapacityBar />
+          <DebugPalletControls />
+        </>
+      )}
+
+      {isMap && <ShipmentsList />}
+
+      <CityModal />
+      <RouteModal />
       <PauseMenu open={pauseOpen} onOpenChange={setPauseOpen} />
       <GameOverModal />
     </div>

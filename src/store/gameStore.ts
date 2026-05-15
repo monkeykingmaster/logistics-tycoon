@@ -3,6 +3,7 @@ import { subscribeWithSelector } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 import { nanoid } from 'nanoid';
 import type {
+  ActiveView,
   BuildModeTool,
   GameOverReason,
   GameSpeed,
@@ -11,11 +12,21 @@ import type {
   PlacedObject,
   Rotation,
   Screen,
+  Shipment,
   Toast,
+  TransportModeType,
   Warehouse,
   WarehouseObjectType,
   WarehouseTileType,
 } from '@/core/types';
+import { findRouteById } from '@/data/routes';
+import {
+  calculateShipmentCost,
+  createShipment,
+  isShipmentDue,
+} from '@/core/routing/shipments';
+import { TRANSPORT_MODES } from '@/data/transportModes';
+import { findCity } from '@/data/cities';
 import {
   BANKRUPTCY_DAYS_LIMIT,
   BANKRUPTCY_THRESHOLD,
@@ -56,6 +67,19 @@ interface GameStore extends GameState {
 
   tick: () => void;
 
+  // Map / shipments
+  setActiveView: (view: ActiveView) => void;
+  openCityModal: (cityId: string) => void;
+  closeCityModal: () => void;
+  openRouteModal: (routeId: string) => void;
+  closeRouteModal: () => void;
+  dispatchShipment: (params: {
+    routeId: string;
+    mode: TransportModeType;
+    cargoTons: number;
+    description: string;
+  }) => { ok: boolean; reason?: string };
+
   // Warehouse build mode
   enterBuildMode: () => void;
   exitBuildMode: () => void;
@@ -94,6 +118,10 @@ function freshGameState(): GameState {
       selectedTool: null,
       previousSpeed: null,
     },
+    activeView: 'warehouse',
+    shipments: [],
+    selectedCityId: null,
+    selectedRouteId: null,
   };
 }
 
@@ -184,6 +212,11 @@ export const useGameStore = create<GameStore>()(
             s.buildMode.selectedTool = null;
             s.buildMode.previousSpeed = null;
           }
+          // Migration: shipments / activeView / selections
+          if (!s.activeView) s.activeView = 'warehouse';
+          if (!Array.isArray(s.shipments)) s.shipments = [];
+          s.selectedCityId = null;
+          s.selectedRouteId = null;
         });
         gameClock.setSpeed('paused');
         get().showToast({ type: 'success', title: 'toast.loaded' });
@@ -214,6 +247,10 @@ export const useGameStore = create<GameStore>()(
               selectedTool: null,
               previousSpeed: null,
             },
+            activeView: state.activeView,
+            shipments: state.shipments,
+            selectedCityId: null,
+            selectedRouteId: null,
           };
           await saveToIDB(snapshot);
           set((s) => {
@@ -266,6 +303,25 @@ export const useGameStore = create<GameStore>()(
         set((s) => {
           s.gameDate = nextDate;
         });
+
+        // Check shipment arrivals every tick (game hour), not only at midnight
+        const due = get().shipments.filter((sh) => isShipmentDue(sh, nextDate));
+        if (due.length > 0) {
+          set((s) => {
+            for (const sh of s.shipments) {
+              if (isShipmentDue(sh, nextDate)) sh.status = 'delivered';
+            }
+          });
+          for (const sh of due) {
+            const from = findCity(sh.fromCityId)?.name ?? sh.fromCityId;
+            const to = findCity(sh.toCityId)?.name ?? sh.toCityId;
+            get().showToast({
+              type: 'success',
+              title: 'shipment.toast.delivered',
+              params: { description: sh.cargoDescription, from, to },
+            });
+          }
+        }
 
         if (!crossedMidnight) return;
 
@@ -320,6 +376,96 @@ export const useGameStore = create<GameStore>()(
         }
 
         void saveSnapshot(get);
+      },
+
+      // ----- Map / shipments -----
+
+      setActiveView: (view) =>
+        set((s) => {
+          s.activeView = view;
+          // Leaving warehouse view also cancels build mode
+          if (view !== 'warehouse' && s.buildMode.isActive) {
+            s.buildMode.isActive = false;
+            s.buildMode.selectedTool = null;
+            const prev = s.buildMode.previousSpeed;
+            s.buildMode.previousSpeed = null;
+            if (prev && prev !== 'paused') {
+              s.speed = prev;
+              s.status = 'playing';
+              gameClock.setSpeed(prev);
+            }
+          }
+        }),
+
+      openCityModal: (cityId) =>
+        set((s) => {
+          s.selectedCityId = cityId;
+        }),
+
+      closeCityModal: () =>
+        set((s) => {
+          s.selectedCityId = null;
+        }),
+
+      openRouteModal: (routeId) =>
+        set((s) => {
+          s.selectedRouteId = routeId;
+          s.selectedCityId = null;
+        }),
+
+      closeRouteModal: () =>
+        set((s) => {
+          s.selectedRouteId = null;
+        }),
+
+      dispatchShipment: ({ routeId, mode, cargoTons, description }) => {
+        const s = get();
+        const route = findRouteById(routeId);
+        if (!route) return { ok: false, reason: 'route-not-found' };
+        if (!route.availableModes.includes(mode)) {
+          get().showToast({
+            type: 'error',
+            title: 'shipment.toast.modeUnavailable',
+          });
+          return { ok: false, reason: 'mode-unavailable' };
+        }
+        const m = TRANSPORT_MODES[mode];
+        if (cargoTons <= 0) return { ok: false, reason: 'no-cargo' };
+        if (cargoTons > m.capacityTons) {
+          get().showToast({
+            type: 'error',
+            title: 'shipment.toast.overCapacity',
+            params: { max: m.capacityTons },
+          });
+          return { ok: false, reason: 'over-capacity' };
+        }
+        const cost = calculateShipmentCost(route, mode, cargoTons);
+        if (s.cash < cost) {
+          get().showToast({
+            type: 'error',
+            title: 'shipment.toast.notEnoughCash',
+          });
+          return { ok: false, reason: 'no-cash' };
+        }
+        const shipment: Shipment = createShipment(
+          route,
+          mode,
+          cargoTons,
+          s.gameDate,
+          description,
+        );
+        set((draft) => {
+          draft.shipments.push(shipment);
+          draft.cash -= cost;
+        });
+        const from = findCity(route.fromCityId)?.name ?? route.fromCityId;
+        const to = findCity(route.toCityId)?.name ?? route.toCityId;
+        get().showToast({
+          type: 'success',
+          title: 'shipment.toast.dispatched',
+          params: { from, to, cost },
+        });
+        return { ok: true };
       },
 
       // ----- Build mode actions -----

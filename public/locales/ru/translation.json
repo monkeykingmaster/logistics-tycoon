@@ -75,6 +75,70 @@
     "warningNegative": "Внимание: баланс отрицательный",
     "bankruptcyDay": "День банкротства: {{day}} из {{total}}"
   },
+  "view": {
+    "warehouse": "🏭 Склад",
+    "map": "🗺️ Карта России",
+    "inTransit": "📦 В пути: {{count}}"
+  },
+  "map": {
+    "activeShipments": "Активные отправки",
+    "noShipments": "Нет активных отправок. Нажмите «Тестовая отправка» снизу или закажите груз через карту.",
+    "testShipment": "🧪 Тестовая отправка Москва→СПб"
+  },
+  "city": {
+    "demandMultiplier": "Спрос-множитель",
+    "riskLevel": "Уровень риска",
+    "coordinates": "Координаты",
+    "distanceFromMoscow": "Расстояние от Москвы",
+    "transportCapabilities": "Транспортные возможности",
+    "activeRoutes": "Маршруты из этого города",
+    "playerHub": "👑 Главный хаб",
+    "noTruck": "🚛 Грузовик: ✗",
+    "hasTruck": "🚛 Грузовик: ✓",
+    "noRail": "🚂 Железная дорога: ✗",
+    "hasRail": "🚂 Железная дорога: ✓",
+    "noPort": "🚢 Морской порт: ✗",
+    "hasPort": "🚢 Морской порт: ✓"
+  },
+  "route": {
+    "title": "Маршрут: {{from}} → {{to}}",
+    "distance": "Расстояние: {{km}} км",
+    "noModes": "Прямого маршрута нет — потребуется пересадка через хаб.",
+    "mode": "Режим",
+    "speed": "Скорость",
+    "costPerTon": "₽/км·т",
+    "capacity": "Вместимость",
+    "duration": "Время",
+    "reliability": "Надёжность",
+    "calculator": "Калькулятор",
+    "tonsInput": "Сколько тонн отправить",
+    "selectMode": "Режим транспорта",
+    "calculatedTotal": "Итог: {{cost}} • {{hours}} ч",
+    "dispatchCargo": "Отправить груз"
+  },
+  "transport": {
+    "truck": "Грузовик",
+    "rail": "Железная дорога",
+    "sea": "Морем"
+  },
+  "shipment": {
+    "inTransit": "В пути",
+    "delivered": "Доставлен",
+    "arrival": "Прибытие: {{time}}",
+    "cost": "Стоимость: {{amount}}",
+    "toast": {
+      "dispatched": "Груз отправлен: {{from}} → {{to}} ({{cost}})",
+      "delivered": "{{description}} доставлен: {{from}} → {{to}}",
+      "modeUnavailable": "Этот режим недоступен на маршруте",
+      "overCapacity": "Превышена вместимость (макс {{max}} т)",
+      "notEnoughCash": "Недостаточно средств на отправку"
+    }
+  },
+  "risk": {
+    "low": "🟢 низкий",
+    "medium": "🟡 средний",
+    "high": "🔴 высокий"
+  },
   "warehouse": {
     "title": "Главный склад",
     "build": "🔨 Строить",

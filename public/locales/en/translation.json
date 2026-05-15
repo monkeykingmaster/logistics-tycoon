@@ -75,6 +75,70 @@
     "warningNegative": "Warning: balance is negative",
     "bankruptcyDay": "Bankruptcy day: {{day}} of {{total}}"
   },
+  "view": {
+    "warehouse": "🏭 Warehouse",
+    "map": "🗺️ Russia Map",
+    "inTransit": "📦 In transit: {{count}}"
+  },
+  "map": {
+    "activeShipments": "Active shipments",
+    "noShipments": "No active shipments. Use the test button below or dispatch one via the map.",
+    "testShipment": "🧪 Test shipment Moscow→SPb"
+  },
+  "city": {
+    "demandMultiplier": "Demand multiplier",
+    "riskLevel": "Risk level",
+    "coordinates": "Coordinates",
+    "distanceFromMoscow": "Distance from Moscow",
+    "transportCapabilities": "Transport capabilities",
+    "activeRoutes": "Routes from this city",
+    "playerHub": "👑 Main hub",
+    "noTruck": "🚛 Truck: ✗",
+    "hasTruck": "🚛 Truck: ✓",
+    "noRail": "🚂 Rail: ✗",
+    "hasRail": "🚂 Rail: ✓",
+    "noPort": "🚢 Port: ✗",
+    "hasPort": "🚢 Port: ✓"
+  },
+  "route": {
+    "title": "Route: {{from}} → {{to}}",
+    "distance": "Distance: {{km}} km",
+    "noModes": "No direct route — transit through a hub required.",
+    "mode": "Mode",
+    "speed": "Speed",
+    "costPerTon": "₽/km·t",
+    "capacity": "Capacity",
+    "duration": "Time",
+    "reliability": "Reliability",
+    "calculator": "Calculator",
+    "tonsInput": "How many tons",
+    "selectMode": "Transport mode",
+    "calculatedTotal": "Total: {{cost}} • {{hours}} h",
+    "dispatchCargo": "Dispatch cargo"
+  },
+  "transport": {
+    "truck": "Truck",
+    "rail": "Rail",
+    "sea": "Sea"
+  },
+  "shipment": {
+    "inTransit": "In transit",
+    "delivered": "Delivered",
+    "arrival": "Arrival: {{time}}",
+    "cost": "Cost: {{amount}}",
+    "toast": {
+      "dispatched": "Shipped: {{from}} → {{to}} ({{cost}})",
+      "delivered": "{{description}} delivered: {{from}} → {{to}}",
+      "modeUnavailable": "This mode is not available on the route",
+      "overCapacity": "Capacity exceeded (max {{max}} t)",
+      "notEnoughCash": "Not enough cash for dispatch"
+    }
+  },
+  "risk": {
+    "low": "🟢 low",
+    "medium": "🟡 medium",
+    "high": "🔴 high"
+  },
   "warehouse": {
     "title": "Main warehouse",
     "build": "🔨 Build",

@@ -2,18 +2,20 @@ import { useEffect, useRef } from 'react';
 import Phaser from 'phaser';
 import { createGameConfig } from './config/gameConfig';
 import { useGameStore } from '@/store/gameStore';
-import type { Screen } from '@/core/types';
+import type { ActiveView, Screen } from '@/core/types';
 
-const SCREEN_TO_SCENE: Partial<Record<Screen, string>> = {
-  menu: 'MenuScene',
-  game: 'GameScene',
-};
+function targetSceneFor(screen: Screen, view: ActiveView): string | null {
+  if (screen === 'menu') return 'MenuScene';
+  if (screen === 'game') return view === 'map' ? 'MapScene' : 'GameScene';
+  return null;
+}
 
 export function PhaserGame() {
   const containerRef = useRef<HTMLDivElement>(null);
   const gameRef = useRef<Phaser.Game | null>(null);
   const activeSceneRef = useRef<string | null>(null);
   const currentScreen = useGameStore((s) => s.currentScreen);
+  const activeView = useGameStore((s) => s.activeView);
 
   useEffect(() => {
     if (!containerRef.current || gameRef.current) return;
@@ -29,30 +31,24 @@ export function PhaserGame() {
   useEffect(() => {
     const game = gameRef.current;
     if (!game) return;
-    const target = SCREEN_TO_SCENE[currentScreen];
+    const target = targetSceneFor(currentScreen, activeView);
     if (!target || target === activeSceneRef.current) return;
 
     const swap = () => {
-      // Stop previous scene if it differs from target
       if (activeSceneRef.current && activeSceneRef.current !== target) {
-        const prev = game.scene.getScene(activeSceneRef.current);
-        if (prev && game.scene.isActive(activeSceneRef.current)) {
+        if (game.scene.isActive(activeSceneRef.current)) {
           game.scene.stop(activeSceneRef.current);
         }
       }
-      // Start target if not already running
-      if (!game.scene.isActive(target)) {
-        if (game.scene.getScene(target)) {
-          game.scene.start(target);
-        }
+      if (!game.scene.isActive(target) && game.scene.getScene(target)) {
+        game.scene.start(target);
       }
       activeSceneRef.current = target;
     };
 
-    // BootScene runs first and transitions to MenuScene. Wait a tick to be safe.
     if (game.isBooted) swap();
     else game.events.once(Phaser.Core.Events.READY, swap);
-  }, [currentScreen]);
+  }, [currentScreen, activeView]);
 
   return <div ref={containerRef} className="absolute inset-0 z-0" aria-hidden />;
 }
