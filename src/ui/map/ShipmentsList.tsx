@@ -1,9 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useGameStore } from '@/store/gameStore';
-import { Button } from '@/ui/components/button';
 import { Card } from '@/ui/components/card';
 import { findCity } from '@/data/cities';
-import { findRoute } from '@/data/routes';
 import { TRANSPORT_ICONS } from '@/data/transportModes';
 import { getShipmentProgress } from '@/core/routing/shipments';
 import { formatGameDate, formatMoney } from '@/lib/format';
@@ -13,20 +11,8 @@ export function ShipmentsList() {
   const { t } = useTranslation();
   const shipments = useGameStore((s) => s.shipments);
   const gameDate = useGameStore((s) => s.gameDate);
-  const dispatchShipment = useGameStore((s) => s.dispatchShipment);
 
   const active = shipments.filter((s) => s.status === 'in-transit');
-
-  const handleTest = () => {
-    const route = findRoute('moscow', 'spb');
-    if (!route) return;
-    dispatchShipment({
-      routeId: route.id,
-      mode: 'truck',
-      cargoTons: 10,
-      description: 'Тестовая отправка',
-    });
-  };
 
   return (
     <aside className="pointer-events-auto fixed right-0 top-32 z-20 flex max-h-[calc(100vh-160px)] w-[320px] flex-col rounded-l-2xl border-l border-brand-blue/10 bg-white/90 shadow-xl backdrop-blur-md">
@@ -83,11 +69,6 @@ export function ShipmentsList() {
         )}
       </div>
 
-      <footer className="border-t border-brand-blue/10 p-3">
-        <Button variant="outline" className="w-full" onClick={handleTest}>
-          {t('map.testShipment')}
-        </Button>
-      </footer>
     </aside>
   );
 }

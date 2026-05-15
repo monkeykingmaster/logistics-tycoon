@@ -301,3 +301,153 @@ Phaser хранит state сцены (зум камеры, scrollX/Y, актив
 в её instance. При повторном `start` всё возвращается. Я переключил
 warehouse→map→warehouse в превью — оба вида восстанавливались
 с правильным состоянием.
+
+## Patch — Russia SVG background
+
+Заменил программный полигон России на SVG-карту с Wikimedia Commons
+([`File:Russia_edcp_location_map.svg`](https://commons.wikimedia.org/wiki/File:Russia_edcp_location_map.svg)).
+Файл лежит в `public/assets/map/russia.svg` (≈2.7 MB, CC BY-SA 4.0).
+`BootScene.preload()` грузит через `this.load.svg('russia-map', ...)` —
+Phaser растеризует один раз, потом кешируется. `MapScene.drawRussiaSilhouette`
+рисует `this.add.image(MAP_WIDTH/2, MAP_HEIGHT/2, 'russia-map')`.
+
+Города и маршруты остались на прямоугольной проекции `latLonToMap` —
+их положение приближённое (SVG в EDCP-проекции, не идеально совпадает),
+но как стилизованная карта — выглядит убедительнее, чем 27-точечный
+полигон. Атрибуция в `public/assets/map/README.md`.
+
+## Day 4 (evening) — 2026-05-16 — Prompt 4: Procurement, SKU & contracts
+
+### Что сделано
+
+- **30 SKU** (`src/data/products.ts`): 10 A — электроника (smartphone, laptop,
+  tablet …), 10 B — бытовая техника (kettle, multicooker, iron …), 10 C —
+  расходники (buckwheat, rice, flour …). Каждый: emoji, kgPerUnit,
+  unitsPerPallet, basePrice, baseSellPrice, xyzClass.
+- **8 поставщиков** (`src/data/suppliers.ts`): один на город,
+  priceMultiplier 0.75 (Владивосток — дешёвый импорт) … 1.05 (СПб).
+  Lead time 2-7 дней. Reliability 0.82-0.96.
+- **Inventory ядро** (`src/core/inventory/inventory.ts`): pure functions
+  add/removeInventory, calculateUsedPallets (через unitsPerPallet),
+  calculateInventoryValue (взвешенная средняя цена закупки),
+  calculateCargoTons/Pallets, totalInventoryValue.
+- **Capacity** теперь динамически считается из inventory, поле
+  `PlacedObject.storedPallets` удалено, `adjustPallets` action и
+  DebugPalletControls компонент сняты.
+- **Valuation** включает sum инвентаря по всем складам.
+- **Contract generator** (`src/core/contracts/contractGenerator.ts`):
+  каждые 2 игровых дня 1–3 новых контракта, до 12 одновременно
+  available. Цена = baseSellPrice × demandMultiplier × jitter(0.95-1.15).
+  Штраф 30-60% от выручки. acceptDeadline 2-4 дня, fulfillDays 5-10.
+- **Store actions**: `placePurchaseOrder` (валидация min order / cash /
+  dock в назначении / маршрут поставщик→склад), `acceptSalesContract`,
+  `fulfillContract` (вынимает inventory, создаёт shipment, списывает
+  доставку), `cancelSalesContract` (штраф 50% от penalty если accepted),
+  `dispatchCargoShipment` (используется RouteModal).
+- **tick() контракт-лайфцикл** (`processContractLifecycle`):
+  expiration available по acceptDeadline, failure accepted по
+  fulfillDeadline (с grace-периодом если shipment уже в пути), генерация.
+- **tick() резолв доставок** (`resolveDueShipments`):
+  - `purpose: procurement` → `addInventory(wh, productId, qty, pricePerUnit)`,
+    PO.status = 'delivered'.
+  - `purpose: contract` → `cash += contract.totalRevenue`,
+    contract.status = 'fulfilled'.
+  - Флаг `resolved: true` на shipment, чтобы не сработало повторно.
+- **Стартовое состояние**: 3 контракта seeded в startNewGame,
+  inventory: [], purchaseOrders: [], contractGeneratorLastTick = gameDate.
+- **UI**:
+  - `TopBarButtons` (слева под HUD): 🛒 Закупки / 📋 Контракты / 📦 Инвентарь.
+    На «Контракты» бейдж с числом available + accepted.
+  - `ProcurementPanel`: shadcn Tabs по 8 поставщикам, шапка с lead time +
+    надёжностью + min order, грид карточек товаров с input количества +
+    live cost = product.basePrice × multiplier × qty, кнопка «Заказать».
+    Кнопка disabled при нехватке cash или ниже минимума.
+  - `ContractsPanel`: 3 вкладки Available/Accepted/Завершённые.
+    Карточки с эмодзи продукта, городом + risk indicator (🟢🟡🔴),
+    qty × price = revenue, штраф, дедлайны, кнопки Принять/Отменить /
+    Выполнить (с селектом режима транспорта).
+  - `InventoryPanel`: сводка used/total + value, таб All/A/B/C,
+    таблица с эмодзи, name, qty, pallets, avg purchase price, total value.
+  - `RouteModal` переписан: убран DEBUG-test-shipment, вместо него —
+    селектор товаров со склада (если активный склад на конечной точке
+    маршрута), live cargo tons/pallets/cost/duration, кнопка «Отправить груз».
+- **Удаление DebugPalletControls** из GameScreen.
+- **Persist**: purchaseOrders, salesContracts, contractGeneratorLastTick
+  добавлены в snapshot. loadGame инжектит пустые массивы и сегодняшний
+  tick-таймстамп для старых сейвов; восстанавливает inventory[] на каждом
+  складе, если отсутствует.
+
+### Игровой сценарий
+
+В превью я проверил полный pipeline:
+
+1. **Start new game.** Cash 5 000 000 ₽, 3 контракта seeded
+   (Екатеринбург / Калининград / Калининград), склад пустой.
+2. **Procurement.** Заказал 100 смартфонов у `sup-vvo` (Владивосток).
+   Цена/шт = 25 000 × 0.75 = 18 750 ₽. Итого 1 875 000 ₽.
+   Shipping cost VVO→МСК truck для 0.02 т (min 0.1 т) = 5000 + 8×8982×0.1 =
+   ~12 186 ₽. Cash 5 000 000 → 3 117 333 ₽.
+   Создан PurchaseOrder, создан Shipment purpose='procurement'.
+3. **Delivery.** После ~150 игровых часов (≈ 6 дней) на ультре shipment
+   resolved=true, PO.status='delivered', inventory: [{smartphone:100, avgPrice:18 750}].
+4. **Iron contract path.** Принял iron-контракт (70 шт → Владивосток),
+   купил 200 iron у `sup-spb` за 735 000 ₽ (3675 × 200), дождался доставки,
+   вызвал fulfillContract — inventory iron уменьшилась на 70,
+   создан shipment purpose='contract' МСК→ВВО, контракт получил
+   fulfilledByShipmentId. После прибытия (~150 ч) — контракт переходит
+   в `fulfilled`, выручка зачисляется (=`totalRevenue`).
+5. **Бag-fix.** В первом прогоне fulfilledDeadline истёк за пару часов
+   до прибытия и контракт failed. Поправил `processContractLifecycle`:
+   если у контракта `fulfilledByShipmentId` и shipment ещё `in-transit`,
+   contract в failed НЕ переводится. Этот grace-период критичен для
+   далёких городов (МСК↔ВВО, МСК↔Калининград).
+
+### Баланс trade-off (наблюдение)
+
+VVO vs МСК как поставщики смартфонов чувствуется явно:
+- VVO: 18 750 ₽/шт × 100 = 1.875M, lead 7 дней + 8 982 км shipping
+  (~12 200 ₽ truck, slow). Полный цикл ~13 игровых дней с момента заказа.
+- МСК: 25 000 ₽/шт × 100 = 2.5M, lead 2 дня, никакого shipping
+  (склад в МСК → поставщик в МСК = маршрут не нужен, но в моей
+  реализации `findRoute(supplier.city, wh.city)` для одного города
+  возвращает undefined; такой order сейчас падает с reason `no-route`).
+  
+**TODO для баланса:** добавить дешёвый внутригородской маршрут
+(`distanceKm: 0`, mode `truck` всегда), чтобы Москва как поставщик
+была валидной альтернативой. Иначе игроку приходится выбирать между
+дальними и дорогими поставщиками.
+
+Trade-off Калининград (дёшево + low reliability + сложный маршрут
+без rail) тоже виден: 0.8× multiplier, lead 5 дн, но reliability 0.82
+(в Промпте 5 это станет рандомными задержками).
+
+### Известные TODO / баги
+
+1. **Внутригородские поставщики** (sup-moscow, и в будущем спб-локальные
+   при перемещении хаба) — `findRoute` для одного города возвращает
+   undefined и procurement отказывает. Надо либо добавить self-route,
+   либо специальный bypass: instantaneous delivery если supplier.city === wh.city.
+2. **supplier.leadTimeDays игнорируется**. Сейчас arrival = current +
+   shipmentDuration по mode/distance. Должно быть `+ leadTimeDays` дней
+   обработки заказа сверху.
+3. **`acceptDeadline` контрактов слишком короткий** (2-4 дня) для далёких
+   городов. Если игрок изучает игру медленно, упускает контракты до
+   первой покупки. Можно увеличить до 4-7 дней или подвязать к
+   расстоянию.
+4. **CapacityBar** теперь иногда показывает 0 паллет даже при наличии
+   мелких товаров (1 шт ssd = 1/1500 паллет → round 1 если 750+ шт,
+   иначе 0). Math.ceil даёт хотя бы 1 при любом ненулевом quantity —
+   я округляю в `calculateUsedPallets`. Проверил визуально — корректно.
+
+### Замечания для Промпта 5 (события)
+
+- `supplier.reliability` готова к использованию: при создании Shipment
+  можно бросить кубик на задержку (status='in-transit' но
+  arrivalTime += random hours).
+- `riskLevel` на CityNode — основа для категорий событий по городу:
+  high-risk → blockRoute / damage event более вероятны.
+- Resolve-флаг `Shipment.resolved` позволяет событиям менять status на
+  'failed' (с откатом cash для PO или penalty для contract).
+- `PALLET_OVERFLOW_PENALTY_PER_DAY` уже учитывается — события могут
+  внести `damage` или `slowDelivery`, увеличивающие время прибытия,
+  что косвенно повышает риск переполнения склада-источника.

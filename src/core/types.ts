@@ -49,6 +49,7 @@ export interface Route {
 }
 
 export type ShipmentStatus = 'in-transit' | 'delivered' | 'failed';
+export type ShipmentPurpose = 'procurement' | 'contract' | 'manual';
 
 export interface Shipment {
   id: string;
@@ -56,24 +57,101 @@ export interface Shipment {
   toCityId: string;
   routeId: string;
   mode: TransportModeType;
-  cargoTons: number;
+  /** human-readable label for UI */
   cargoDescription: string;
+  cargoTons: number;
+  /** real cargo for inventory / fulfillment math */
+  cargo: CargoItem[];
+  purpose: ShipmentPurpose;
+  /** PO id or Contract id */
+  relatedOrderId?: string;
+  /** warehouse to deposit cargo into on arrival (for procurement) */
+  destinationWarehouseId?: string;
   /** ISO timestamp */
   departureTime: string;
   /** ISO timestamp */
   arrivalTime: string;
   status: ShipmentStatus;
   cost: number;
+  /** processed flag so the tick loop only resolves each delivery once */
+  resolved?: boolean;
 }
 
 export interface Product {
   id: string;
   name: string;
+  nameEn: string;
   category: ProductCategory;
+  xyzClass: DemandClass;
+  /** wholesale price per unit (what the player pays) */
   basePrice: number;
-  volume: number;
+  /** retail price per unit (what the player gets paid) */
+  baseSellPrice: number;
+  kgPerUnit: number;
+  unitsPerPallet: number;
+  emoji: string;
+}
+
+export interface Supplier {
+  id: string;
+  name: string;
+  cityId: string;
+  /** ids of products this supplier offers */
+  productIds: string[];
+  /** 0.7..1.3 multiplier applied to product.basePrice */
+  priceMultiplier: number;
   leadTimeDays: number;
-  demandVariability: DemandClass;
+  /** 0..1 — used in events (Prompt 5) for delay probability */
+  reliability: number;
+  minOrderQuantity: number;
+}
+
+export interface CargoItem {
+  productId: string;
+  quantity: number;
+}
+
+export interface InventoryItem {
+  productId: string;
+  quantity: number;
+  /** weighted average purchase price per unit, for valuation */
+  averagePurchasePrice: number;
+}
+
+export type PurchaseOrderStatus = 'pending' | 'in-transit' | 'delivered' | 'cancelled';
+export type ContractStatus = 'available' | 'accepted' | 'fulfilled' | 'expired' | 'failed';
+
+export interface PurchaseOrder {
+  id: string;
+  supplierId: string;
+  productId: string;
+  quantity: number;
+  pricePerUnit: number;
+  totalCost: number;
+  orderDate: string;
+  expectedArrival: string;
+  shipmentId: string;
+  destinationWarehouseId: string;
+  status: PurchaseOrderStatus;
+}
+
+export interface SalesContract {
+  id: string;
+  cityId: string;
+  productId: string;
+  quantity: number;
+  pricePerUnit: number;
+  totalRevenue: number;
+  penaltyForFailure: number;
+  postedDate: string;
+  acceptDeadline: string;
+  /** filled when accepted; ISO empty string before */
+  fulfillDeadline: string;
+  fulfillDays: number;
+  status: ContractStatus;
+  acceptedDate?: string;
+  fulfilledDate?: string;
+  fulfilledByShipmentId?: string;
 }
 
 export type WarehouseTileType = 'empty' | 'wall' | 'zone-a' | 'zone-b' | 'zone-c';
@@ -98,8 +176,6 @@ export interface PlacedObject {
   /** top-left tile in grid coords */
   position: { x: number; y: number };
   rotation: Rotation;
-  /** for rack: pallets currently stored */
-  storedPallets: number;
 }
 
 export interface Warehouse {
@@ -112,6 +188,7 @@ export interface Warehouse {
   tiles: WarehouseTileType[][];
   objects: PlacedObject[];
   monthlyRent: number;
+  inventory: InventoryItem[];
 }
 
 export type BuildModeTool =
@@ -242,6 +319,10 @@ export interface GameState {
   shipments: Shipment[];
   selectedCityId: string | null;
   selectedRouteId: string | null;
+  purchaseOrders: PurchaseOrder[];
+  salesContracts: SalesContract[];
+  /** ISO timestamp of the last contract-generator pass */
+  contractGeneratorLastTick: string;
 }
 
 export interface SaveData {

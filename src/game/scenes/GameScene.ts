@@ -214,7 +214,22 @@ export class GameScene extends Phaser.Scene {
     container.setDepth(obj.position.x + obj.position.y + spec.size.w + spec.size.h);
 
     if (obj.type === 'rack') {
-      this.drawRack(container, obj.storedPallets, spec.capacity);
+      // Show per-rack fill proportional to overall warehouse utilization
+      const wh = this.getActive(useGameStore.getState());
+      let utilization = 0;
+      if (wh) {
+        const total = wh.objects.filter((o) => o.type === 'rack').length * spec.capacity;
+        if (total > 0) {
+          let used = 0;
+          for (const item of wh.inventory) used += item.quantity;
+          // Convert units → pallet-equivalents and clamp to rack capacity
+          // (kept rough; CapacityBar shows the precise utilisation)
+          const usedPallets = used > 0 ? Math.min(total, Math.ceil(used / 500)) : 0;
+          utilization = usedPallets / total;
+        }
+      }
+      const fillUnits = Math.round(utilization * spec.capacity);
+      this.drawRack(container, fillUnits, spec.capacity);
     } else if (obj.type === 'dock') {
       this.drawDock(container);
     }

@@ -5,12 +5,15 @@ import { nanoid } from 'nanoid';
 import type {
   ActiveView,
   BuildModeTool,
+  CargoItem,
   GameOverReason,
   GameSpeed,
   GameState,
   GameStatus,
   PlacedObject,
+  PurchaseOrder,
   Rotation,
+  SalesContract,
   Screen,
   Shipment,
   Toast,
@@ -19,7 +22,7 @@ import type {
   WarehouseObjectType,
   WarehouseTileType,
 } from '@/core/types';
-import { findRouteById } from '@/data/routes';
+import { findRoute, findRouteById } from '@/data/routes';
 import {
   calculateShipmentCost,
   createShipment,
@@ -27,6 +30,18 @@ import {
 } from '@/core/routing/shipments';
 import { TRANSPORT_MODES } from '@/data/transportModes';
 import { findCity } from '@/data/cities';
+import { getProduct } from '@/data/products';
+import { getSupplier } from '@/data/suppliers';
+import {
+  addInventory,
+  calculateCargoTons,
+  getInventoryItem,
+  removeInventory,
+} from '@/core/inventory/inventory';
+import {
+  generateRandomContract,
+  shouldGenerateContracts,
+} from '@/core/contracts/contractGenerator';
 import {
   BANKRUPTCY_DAYS_LIMIT,
   BANKRUPTCY_THRESHOLD,
@@ -80,6 +95,31 @@ interface GameStore extends GameState {
     description: string;
   }) => { ok: boolean; reason?: string };
 
+  // Procurement
+  placePurchaseOrder: (
+    supplierId: string,
+    productId: string,
+    quantity: number,
+  ) => { ok: boolean; reason?: string };
+
+  // Sales contracts
+  acceptSalesContract: (contractId: string) => boolean;
+  fulfillContract: (
+    contractId: string,
+    fromWarehouseId: string,
+    mode: TransportModeType,
+  ) => { ok: boolean; reason?: string };
+  cancelSalesContract: (contractId: string) => void;
+
+  // Cargo shipments (manual from RouteModal)
+  dispatchCargoShipment: (params: {
+    routeId: string;
+    mode: TransportModeType;
+    cargo: CargoItem[];
+    fromWarehouseId: string;
+    description: string;
+  }) => { ok: boolean; reason?: string };
+
   // Warehouse build mode
   enterBuildMode: () => void;
   exitBuildMode: () => void;
@@ -92,7 +132,6 @@ interface GameStore extends GameState {
   removeObject: (objectId: string) => boolean;
   paintTile: (x: number, y: number, tileType: WarehouseTileType) => boolean;
   eraseTile: (x: number, y: number) => void;
-  adjustPallets: (delta: number) => void;
 
   showToast: (toast: Omit<Toast, 'id'> & { id?: string }) => void;
   dismissToast: (id: string) => void;
@@ -100,9 +139,16 @@ interface GameStore extends GameState {
 
 function freshGameState(): GameState {
   const wh = createStarterWarehouse();
+  const startDate = new Date(GAME_START_DATE.getTime());
+  // Seed 3 contracts so the player has visible work from minute one.
+  const seedContracts: SalesContract[] = [];
+  for (let i = 0; i < 3; i++) {
+    const c = generateRandomContract(startDate);
+    if (c) seedContracts.push(c);
+  }
   return {
     gameDate: new Date(GAME_START_DATE.getTime()),
-    startDate: new Date(GAME_START_DATE.getTime()),
+    startDate,
     cash: STARTING_CASH,
     speed: 'normal',
     status: 'playing',
@@ -122,6 +168,9 @@ function freshGameState(): GameState {
     shipments: [],
     selectedCityId: null,
     selectedRouteId: null,
+    purchaseOrders: [],
+    salesContracts: seedContracts,
+    contractGeneratorLastTick: startDate.toISOString(),
   };
 }
 
@@ -217,6 +266,15 @@ export const useGameStore = create<GameStore>()(
           if (!Array.isArray(s.shipments)) s.shipments = [];
           s.selectedCityId = null;
           s.selectedRouteId = null;
+          if (!Array.isArray(s.purchaseOrders)) s.purchaseOrders = [];
+          if (!Array.isArray(s.salesContracts)) s.salesContracts = [];
+          if (!s.contractGeneratorLastTick) {
+            s.contractGeneratorLastTick = s.gameDate.toISOString();
+          }
+          // Ensure inventory[] exists on every warehouse (old saves)
+          for (const w of s.warehouses) {
+            if (!Array.isArray(w.inventory)) w.inventory = [];
+          }
         });
         gameClock.setSpeed('paused');
         get().showToast({ type: 'success', title: 'toast.loaded' });
@@ -251,6 +309,9 @@ export const useGameStore = create<GameStore>()(
             shipments: state.shipments,
             selectedCityId: null,
             selectedRouteId: null,
+            purchaseOrders: state.purchaseOrders,
+            salesContracts: state.salesContracts,
+            contractGeneratorLastTick: state.contractGeneratorLastTick,
           };
           await saveToIDB(snapshot);
           set((s) => {
@@ -304,24 +365,8 @@ export const useGameStore = create<GameStore>()(
           s.gameDate = nextDate;
         });
 
-        // Check shipment arrivals every tick (game hour), not only at midnight
-        const due = get().shipments.filter((sh) => isShipmentDue(sh, nextDate));
-        if (due.length > 0) {
-          set((s) => {
-            for (const sh of s.shipments) {
-              if (isShipmentDue(sh, nextDate)) sh.status = 'delivered';
-            }
-          });
-          for (const sh of due) {
-            const from = findCity(sh.fromCityId)?.name ?? sh.fromCityId;
-            const to = findCity(sh.toCityId)?.name ?? sh.toCityId;
-            get().showToast({
-              type: 'success',
-              title: 'shipment.toast.delivered',
-              params: { description: sh.cargoDescription, from, to },
-            });
-          }
-        }
+        // Resolve any shipments whose arrival time has passed (every hour).
+        resolveDueShipments(set, get, nextDate);
 
         if (!crossedMidnight) return;
 
@@ -374,6 +419,9 @@ export const useGameStore = create<GameStore>()(
             params: { day: ds, total: BANKRUPTCY_DAYS_LIMIT },
           });
         }
+
+        // Contract lifecycle: expire/fail/generate
+        processContractLifecycle(set, get, nextDate);
 
         void saveSnapshot(get);
       },
@@ -447,13 +495,14 @@ export const useGameStore = create<GameStore>()(
           });
           return { ok: false, reason: 'no-cash' };
         }
-        const shipment: Shipment = createShipment(
+        const shipment: Shipment = createShipment({
           route,
           mode,
           cargoTons,
-          s.gameDate,
-          description,
-        );
+          currentGameTime: s.gameDate,
+          cargoDescription: description,
+          purpose: 'manual',
+        });
         set((draft) => {
           draft.shipments.push(shipment);
           draft.cash -= cost;
@@ -464,6 +513,276 @@ export const useGameStore = create<GameStore>()(
           type: 'success',
           title: 'shipment.toast.dispatched',
           params: { from, to, cost },
+        });
+        return { ok: true };
+      },
+
+      // ----- Procurement -----
+
+      placePurchaseOrder: (supplierId, productId, quantity) => {
+        const s = get();
+        const supplier = getSupplier(supplierId);
+        const product = getProduct(productId);
+        if (!supplier || !product) return { ok: false, reason: 'not-found' };
+        if (!supplier.productIds.includes(productId)) {
+          get().showToast({ type: 'error', title: 'procurement.toast.notInCatalog' });
+          return { ok: false, reason: 'not-in-catalog' };
+        }
+        if (quantity < supplier.minOrderQuantity) {
+          get().showToast({
+            type: 'error',
+            title: 'procurement.toast.belowMin',
+            params: { min: supplier.minOrderQuantity },
+          });
+          return { ok: false, reason: 'below-min' };
+        }
+        const pricePerUnit = Math.round(product.basePrice * supplier.priceMultiplier);
+        const totalCost = pricePerUnit * quantity;
+        if (s.cash < totalCost) {
+          get().showToast({ type: 'error', title: 'procurement.toast.notEnoughCash' });
+          return { ok: false, reason: 'no-cash' };
+        }
+        const destWh = s.warehouses.find((w) => w.id === s.activeWarehouseId);
+        if (!destWh) return { ok: false, reason: 'no-warehouse' };
+        const hasDockInDest = destWh.objects.some((o) => o.type === 'dock');
+        if (!hasDockInDest) {
+          get().showToast({ type: 'error', title: 'procurement.toast.noDock' });
+          return { ok: false, reason: 'no-dock' };
+        }
+        // Route supplier → player hub (Moscow)
+        const route = findRoute(supplier.cityId, destWh.city);
+        if (!route) {
+          get().showToast({ type: 'error', title: 'procurement.toast.noRoute' });
+          return { ok: false, reason: 'no-route' };
+        }
+        const mode: TransportModeType = route.availableModes.includes('truck')
+          ? 'truck'
+          : (route.availableModes[0] ?? 'truck');
+        const cargo: CargoItem[] = [{ productId, quantity }];
+        const cargoTons = Math.max(0.1, (product.kgPerUnit * quantity) / 1000);
+
+        const shipment = createShipment({
+          route,
+          mode,
+          cargoTons,
+          currentGameTime: s.gameDate,
+          cargoDescription: `${product.emoji} ${product.name} × ${quantity}`,
+          cargo,
+          purpose: 'procurement',
+          destinationWarehouseId: destWh.id,
+          fromCityId: supplier.cityId,
+          toCityId: destWh.city,
+        });
+
+        const orderId = nanoid(8);
+        const po: PurchaseOrder = {
+          id: orderId,
+          supplierId,
+          productId,
+          quantity,
+          pricePerUnit,
+          totalCost,
+          orderDate: s.gameDate.toISOString(),
+          expectedArrival: shipment.arrivalTime,
+          shipmentId: shipment.id,
+          destinationWarehouseId: destWh.id,
+          status: 'in-transit',
+        };
+        // Link shipment back to PO
+        shipment.relatedOrderId = orderId;
+
+        set((draft) => {
+          draft.cash -= totalCost;
+          draft.purchaseOrders.push(po);
+          draft.shipments.push(shipment);
+        });
+        get().showToast({
+          type: 'success',
+          title: 'procurement.toast.placed',
+          params: { product: product.name, qty: quantity, supplier: supplier.name },
+        });
+        return { ok: true };
+      },
+
+      // ----- Sales contracts -----
+
+      acceptSalesContract: (contractId) => {
+        const s = get();
+        const c = s.salesContracts.find((x) => x.id === contractId);
+        if (!c || c.status !== 'available') return false;
+        const fulfillDeadline = new Date(s.gameDate);
+        fulfillDeadline.setDate(fulfillDeadline.getDate() + c.fulfillDays);
+        set((draft) => {
+          const target = draft.salesContracts.find((x) => x.id === contractId);
+          if (!target) return;
+          target.status = 'accepted';
+          target.acceptedDate = draft.gameDate.toISOString();
+          target.fulfillDeadline = fulfillDeadline.toISOString();
+        });
+        const product = getProduct(c.productId);
+        const city = findCity(c.cityId);
+        get().showToast({
+          type: 'success',
+          title: 'contract.toast.accepted',
+          params: { qty: c.quantity, product: product?.name ?? c.productId, city: city?.name ?? c.cityId },
+        });
+        return true;
+      },
+
+      fulfillContract: (contractId, fromWarehouseId, mode) => {
+        const s = get();
+        const contract = s.salesContracts.find((x) => x.id === contractId);
+        if (!contract || contract.status !== 'accepted') {
+          return { ok: false, reason: 'not-accepted' };
+        }
+        const wh = s.warehouses.find((w) => w.id === fromWarehouseId);
+        if (!wh) return { ok: false, reason: 'no-warehouse' };
+        const inv = getInventoryItem(wh, contract.productId);
+        if (!inv || inv.quantity < contract.quantity) {
+          get().showToast({ type: 'error', title: 'contract.toast.notEnoughStock' });
+          return { ok: false, reason: 'not-enough-stock' };
+        }
+        const route = findRoute(wh.city, contract.cityId);
+        if (!route || !route.availableModes.includes(mode)) {
+          get().showToast({ type: 'error', title: 'contract.toast.noRoute' });
+          return { ok: false, reason: 'no-route' };
+        }
+        const product = getProduct(contract.productId);
+        if (!product) return { ok: false, reason: 'no-product' };
+        const cargoTons = Math.max(0.1, (product.kgPerUnit * contract.quantity) / 1000);
+        const modeCfg = TRANSPORT_MODES[mode];
+        if (cargoTons > modeCfg.capacityTons) {
+          get().showToast({
+            type: 'error',
+            title: 'shipment.toast.overCapacity',
+            params: { max: modeCfg.capacityTons },
+          });
+          return { ok: false, reason: 'over-capacity' };
+        }
+        const shipCost = calculateShipmentCost(route, mode, cargoTons);
+        if (s.cash < shipCost) {
+          get().showToast({ type: 'error', title: 'shipment.toast.notEnoughCash' });
+          return { ok: false, reason: 'no-cash' };
+        }
+        const cargo: CargoItem[] = [{ productId: contract.productId, quantity: contract.quantity }];
+        const shipment = createShipment({
+          route,
+          mode,
+          cargoTons,
+          currentGameTime: s.gameDate,
+          cargoDescription: `${product.emoji} ${product.name} × ${contract.quantity}`,
+          cargo,
+          purpose: 'contract',
+          relatedOrderId: contract.id,
+          fromCityId: wh.city,
+          toCityId: contract.cityId,
+        });
+
+        set((draft) => {
+          const w = draft.warehouses.find((x) => x.id === fromWarehouseId);
+          if (!w) return;
+          removeInventory(w, contract.productId, contract.quantity);
+          draft.cash -= shipCost;
+          draft.shipments.push(shipment);
+          const target = draft.salesContracts.find((x) => x.id === contractId);
+          if (target) target.fulfilledByShipmentId = shipment.id;
+        });
+        get().showToast({
+          type: 'success',
+          title: 'contract.toast.dispatched',
+          params: { product: product.name, qty: contract.quantity },
+        });
+        return { ok: true };
+      },
+
+      cancelSalesContract: (contractId) => {
+        const s = get();
+        const c = s.salesContracts.find((x) => x.id === contractId);
+        if (!c) return;
+        if (c.status === 'available') {
+          set((draft) => {
+            draft.salesContracts = draft.salesContracts.filter((x) => x.id !== contractId);
+          });
+          return;
+        }
+        if (c.status === 'accepted') {
+          const penalty = Math.round(c.penaltyForFailure * 0.5);
+          set((draft) => {
+            const target = draft.salesContracts.find((x) => x.id === contractId);
+            if (!target) return;
+            target.status = 'failed';
+            draft.cash -= penalty;
+          });
+          get().showToast({
+            type: 'warning',
+            title: 'contract.toast.cancelled',
+            params: { penalty },
+          });
+        }
+      },
+
+      // ----- Manual cargo dispatch from RouteModal -----
+
+      dispatchCargoShipment: ({ routeId, mode, cargo, fromWarehouseId, description }) => {
+        const s = get();
+        const route = findRouteById(routeId);
+        if (!route) return { ok: false, reason: 'no-route' };
+        if (!route.availableModes.includes(mode)) {
+          get().showToast({ type: 'error', title: 'shipment.toast.modeUnavailable' });
+          return { ok: false, reason: 'mode-unavailable' };
+        }
+        const wh = s.warehouses.find((w) => w.id === fromWarehouseId);
+        if (!wh) return { ok: false, reason: 'no-warehouse' };
+        // Verify inventory
+        for (const c of cargo) {
+          const inv = getInventoryItem(wh, c.productId);
+          if (!inv || inv.quantity < c.quantity) {
+            get().showToast({ type: 'error', title: 'contract.toast.notEnoughStock' });
+            return { ok: false, reason: 'not-enough-stock' };
+          }
+        }
+        const cargoTons = calculateCargoTons(cargo);
+        if (cargoTons <= 0) return { ok: false, reason: 'no-cargo' };
+        const modeCfg = TRANSPORT_MODES[mode];
+        if (cargoTons > modeCfg.capacityTons) {
+          get().showToast({
+            type: 'error',
+            title: 'shipment.toast.overCapacity',
+            params: { max: modeCfg.capacityTons },
+          });
+          return { ok: false, reason: 'over-capacity' };
+        }
+        const shipCost = calculateShipmentCost(route, mode, cargoTons);
+        if (s.cash < shipCost) {
+          get().showToast({ type: 'error', title: 'shipment.toast.notEnoughCash' });
+          return { ok: false, reason: 'no-cash' };
+        }
+        const shipment = createShipment({
+          route,
+          mode,
+          cargoTons,
+          currentGameTime: s.gameDate,
+          cargoDescription: description,
+          cargo,
+          purpose: 'manual',
+          fromCityId: wh.city,
+          toCityId: route.fromCityId === wh.city ? route.toCityId : route.fromCityId,
+        });
+        set((draft) => {
+          const w = draft.warehouses.find((x) => x.id === fromWarehouseId);
+          if (!w) return;
+          for (const c of cargo) removeInventory(w, c.productId, c.quantity);
+          draft.cash -= shipCost;
+          draft.shipments.push(shipment);
+        });
+        get().showToast({
+          type: 'success',
+          title: 'shipment.toast.dispatched',
+          params: {
+            from: findCity(shipment.fromCityId)?.name ?? shipment.fromCityId,
+            to: findCity(shipment.toCityId)?.name ?? shipment.toCityId,
+            cost: shipCost,
+          },
         });
         return { ok: true };
       },
@@ -529,7 +848,6 @@ export const useGameStore = create<GameStore>()(
           type,
           position,
           rotation,
-          storedPallets: 0,
         };
         set((draft) => {
           const w = draft.warehouses.find((x) => x.id === draft.activeWarehouseId);
@@ -604,40 +922,6 @@ export const useGameStore = create<GameStore>()(
           row[x] = 'empty';
         }),
 
-      adjustPallets: (delta) =>
-        set((draft) => {
-          const w = draft.warehouses.find((x) => x.id === draft.activeWarehouseId);
-          if (!w) return;
-          const racks = w.objects.filter((o) => o.type === 'rack');
-          if (racks.length === 0) return;
-          if (delta > 0) {
-            // Fill into the first rack with free capacity, else overflow on the last rack
-            let remaining = delta;
-            for (const rack of racks) {
-              if (remaining <= 0) break;
-              const free = Math.max(0, OBJECT_SPECS.rack.capacity - rack.storedPallets);
-              const add = Math.min(free, remaining);
-              rack.storedPallets += add;
-              remaining -= add;
-            }
-            // If still remaining, dump on the last rack (overflow)
-            if (remaining > 0 && racks.length > 0) {
-              const last = racks[racks.length - 1];
-              if (last) last.storedPallets += remaining;
-            }
-          } else if (delta < 0) {
-            let remaining = -delta;
-            // Drain in reverse to keep distribution natural
-            for (let i = racks.length - 1; i >= 0 && remaining > 0; i--) {
-              const rack = racks[i];
-              if (!rack) continue;
-              const take = Math.min(rack.storedPallets, remaining);
-              rack.storedPallets -= take;
-              remaining -= take;
-            }
-          }
-        }),
-
       showToast: ({ id, type, title, description, params, rawDescription }) =>
         set((s) => {
           const newId = id ?? nanoid(8);
@@ -671,6 +955,150 @@ async function saveSnapshot(get: () => GameStore) {
     await get().saveGame();
   } catch (err) {
     console.error('[autoSave]', err);
+  }
+}
+
+/** Mark shipments whose arrival has elapsed; resolve effects exactly once. */
+function resolveDueShipments(
+  set: (fn: (draft: GameStore) => void) => void,
+  get: () => GameStore,
+  now: Date,
+) {
+  const due = get().shipments.filter((sh) => isShipmentDue(sh, now) && !sh.resolved);
+  if (due.length === 0) return;
+
+  set((draft) => {
+    for (const sh of draft.shipments) {
+      if (!isShipmentDue(sh, now) || sh.resolved) continue;
+      sh.status = 'delivered';
+      sh.resolved = true;
+
+      if (sh.purpose === 'procurement' && sh.destinationWarehouseId) {
+        const wh = draft.warehouses.find((w) => w.id === sh.destinationWarehouseId);
+        const po = draft.purchaseOrders.find((p) => p.id === sh.relatedOrderId);
+        if (wh && po) {
+          for (const c of sh.cargo) {
+            addInventory(wh, c.productId, c.quantity, po.pricePerUnit);
+          }
+          po.status = 'delivered';
+        }
+      } else if (sh.purpose === 'contract' && sh.relatedOrderId) {
+        const c = draft.salesContracts.find((x) => x.id === sh.relatedOrderId);
+        if (c && c.status === 'accepted') {
+          c.status = 'fulfilled';
+          c.fulfilledDate = now.toISOString();
+          c.fulfilledByShipmentId = sh.id;
+          draft.cash += c.totalRevenue;
+        }
+      }
+    }
+  });
+
+  // Emit toasts after the immer transaction
+  const state = get();
+  for (const sh of due) {
+    const from = findCity(sh.fromCityId)?.name ?? sh.fromCityId;
+    const to = findCity(sh.toCityId)?.name ?? sh.toCityId;
+    if (sh.purpose === 'contract') {
+      const c = state.salesContracts.find((x) => x.id === sh.relatedOrderId);
+      state.showToast({
+        type: 'success',
+        title: 'contract.toast.fulfilled',
+        params: { revenue: c?.totalRevenue ?? 0 },
+      });
+    } else if (sh.purpose === 'procurement') {
+      state.showToast({
+        type: 'success',
+        title: 'procurement.toast.delivered',
+        params: { description: sh.cargoDescription },
+      });
+    } else {
+      state.showToast({
+        type: 'success',
+        title: 'shipment.toast.delivered',
+        params: { description: sh.cargoDescription, from, to },
+      });
+    }
+  }
+}
+
+/** At each midnight: expire available contracts past accept deadline, fail
+ *  accepted contracts past fulfill deadline, generate new ones on cadence. */
+function processContractLifecycle(
+  set: (fn: (draft: GameStore) => void) => void,
+  get: () => GameStore,
+  now: Date,
+) {
+  const s = get();
+  // Expirations / failures
+  const toExpire: string[] = [];
+  const toFail: Array<{ id: string; penalty: number; productId: string }> = [];
+  for (const c of s.salesContracts) {
+    if (c.status === 'available' && now.getTime() > new Date(c.acceptDeadline).getTime()) {
+      toExpire.push(c.id);
+    } else if (
+      c.status === 'accepted' &&
+      c.fulfillDeadline &&
+      now.getTime() > new Date(c.fulfillDeadline).getTime()
+    ) {
+      // Grace: don't fail a contract whose shipment is already in flight —
+      // the cargo is on the way, just running late. Only fail if no
+      // shipment was dispatched (player forgot) OR if the shipment failed.
+      if (c.fulfilledByShipmentId) {
+        const sh = s.shipments.find((x) => x.id === c.fulfilledByShipmentId);
+        if (sh && sh.status === 'in-transit') continue;
+      }
+      toFail.push({ id: c.id, penalty: c.penaltyForFailure, productId: c.productId });
+    }
+  }
+  if (toExpire.length || toFail.length) {
+    set((draft) => {
+      for (const c of draft.salesContracts) {
+        if (toExpire.includes(c.id)) c.status = 'expired';
+        const failure = toFail.find((f) => f.id === c.id);
+        if (failure) c.status = 'failed';
+      }
+      let totalPenalty = 0;
+      for (const f of toFail) totalPenalty += f.penalty;
+      draft.cash -= totalPenalty;
+    });
+    if (toExpire.length > 0) {
+      get().showToast({
+        type: 'warning',
+        title: 'contract.toast.expired',
+        params: { count: toExpire.length },
+      });
+    }
+    if (toFail.length > 0) {
+      const total = toFail.reduce((a, b) => a + b.penalty, 0);
+      get().showToast({
+        type: 'error',
+        title: 'contract.toast.failed',
+        params: { count: toFail.length, penalty: total },
+      });
+    }
+  }
+
+  // Generation cadence
+  const activeAvailable = get().salesContracts.filter((c) => c.status === 'available').length;
+  if (shouldGenerateContracts(get().contractGeneratorLastTick, now, activeAvailable)) {
+    const count = 1 + Math.floor(Math.random() * 3);
+    const newOnes: SalesContract[] = [];
+    for (let i = 0; i < count; i++) {
+      const c = generateRandomContract(now);
+      if (c) newOnes.push(c);
+    }
+    set((draft) => {
+      draft.salesContracts.push(...newOnes);
+      draft.contractGeneratorLastTick = now.toISOString();
+    });
+    if (newOnes.length > 0) {
+      get().showToast({
+        type: 'info',
+        title: 'contract.toast.new',
+        params: { count: newOnes.length },
+      });
+    }
   }
 }
 

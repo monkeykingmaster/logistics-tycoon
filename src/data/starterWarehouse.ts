@@ -18,7 +18,6 @@ function rack(x: number, y: number): PlacedObject {
     type: 'rack',
     position: { x, y },
     rotation: 0,
-    storedPallets: 0,
   };
 }
 
@@ -36,7 +35,6 @@ export function createStarterWarehouse(): Warehouse {
       type: 'dock',
       position: { x: 17, y: 12 },
       rotation: 0,
-      storedPallets: 0,
     },
   ];
 
@@ -49,5 +47,6 @@ export function createStarterWarehouse(): Warehouse {
     tiles: emptyTiles(),
     objects,
     monthlyRent: 80_000,
+    inventory: [],
   };
 }

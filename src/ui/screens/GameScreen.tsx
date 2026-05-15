@@ -5,11 +5,14 @@ import { GameOverModal } from '@/ui/components/GameOverModal';
 import { BuildButton } from '@/ui/warehouse/BuildButton';
 import { BuildSidebar } from '@/ui/warehouse/BuildSidebar';
 import { CapacityBar } from '@/ui/warehouse/CapacityBar';
-import { DebugPalletControls } from '@/ui/warehouse/DebugPalletControls';
 import { ViewTabs } from '@/ui/map/ViewTabs';
 import { CityModal } from '@/ui/map/CityModal';
 import { RouteModal } from '@/ui/map/RouteModal';
 import { ShipmentsList } from '@/ui/map/ShipmentsList';
+import { TopBarButtons } from '@/ui/common/TopBarButtons';
+import { ProcurementPanel } from '@/ui/procurement/ProcurementPanel';
+import { ContractsPanel } from '@/ui/contracts/ContractsPanel';
+import { InventoryPanel } from '@/ui/inventory/InventoryPanel';
 import { useGameStore } from '@/store/gameStore';
 import { gameClock } from '@/core/time/GameClock';
 import type { GameSpeed } from '@/core/types';
@@ -32,6 +35,9 @@ export function GameScreen() {
   const setView = useGameStore((s) => s.setActiveView);
 
   const [pauseOpen, setPauseOpen] = useState(false);
+  const [procurementOpen, setProcurementOpen] = useState(false);
+  const [contractsOpen, setContractsOpen] = useState(false);
+  const [inventoryOpen, setInventoryOpen] = useState(false);
 
   useEffect(() => {
     gameClock.setSpeed(status === 'playing' ? speed : 'paused');
@@ -71,14 +77,12 @@ export function GameScreen() {
         }
       }
 
-      // View switching hotkeys
       if (e.key === 'm' || e.key === 'M' || e.key === 'ь' || e.key === 'Ь') {
         e.preventDefault();
         setView('map');
         return;
       }
       if (e.key === 'w' || e.key === 'W' || e.key === 'ц' || e.key === 'Ц') {
-        // Don't shadow Space; just letter W
         e.preventDefault();
         setView('warehouse');
         return;
@@ -92,10 +96,10 @@ export function GameScreen() {
         togglePause();
         return;
       }
-      const target2 = SPEED_HOTKEYS[e.key];
-      if (target2) {
+      const t2 = SPEED_HOTKEYS[e.key];
+      if (t2) {
         e.preventDefault();
-        setSpeed(target2);
+        setSpeed(t2);
       }
     }
     window.addEventListener('keydown', onKey);
@@ -112,12 +116,17 @@ export function GameScreen() {
       </div>
       <ViewTabs />
 
+      <TopBarButtons
+        onOpenProcurement={() => setProcurementOpen(true)}
+        onOpenContracts={() => setContractsOpen(true)}
+        onOpenInventory={() => setInventoryOpen(true)}
+      />
+
       {isWarehouse && (
         <>
           <BuildButton />
           <BuildSidebar />
           <CapacityBar />
-          <DebugPalletControls />
         </>
       )}
 
@@ -125,6 +134,9 @@ export function GameScreen() {
 
       <CityModal />
       <RouteModal />
+      <ProcurementPanel open={procurementOpen} onOpenChange={setProcurementOpen} />
+      <ContractsPanel open={contractsOpen} onOpenChange={setContractsOpen} />
+      <InventoryPanel open={inventoryOpen} onOpenChange={setInventoryOpen} />
       <PauseMenu open={pauseOpen} onOpenChange={setPauseOpen} />
       <GameOverModal />
     </div>

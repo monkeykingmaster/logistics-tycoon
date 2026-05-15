@@ -1,6 +1,12 @@
 import { nanoid } from 'nanoid';
 import { TRANSPORT_MODES } from '@/data/transportModes';
-import type { Route, Shipment, TransportModeType } from '@/core/types';
+import type {
+  CargoItem,
+  Route,
+  Shipment,
+  ShipmentPurpose,
+  TransportModeType,
+} from '@/core/types';
 
 export function calculateShipmentCost(
   route: Route,
@@ -17,23 +23,50 @@ export function calculateShipmentDuration(route: Route, mode: TransportModeType)
   return Math.ceil(route.distanceKm / m.speed);
 }
 
-export function createShipment(
-  route: Route,
-  mode: TransportModeType,
-  cargoTons: number,
-  currentGameTime: Date,
-  cargoDescription: string,
-): Shipment {
+export interface CreateShipmentParams {
+  route: Route;
+  mode: TransportModeType;
+  cargoTons: number;
+  currentGameTime: Date;
+  cargoDescription: string;
+  cargo?: CargoItem[];
+  purpose?: ShipmentPurpose;
+  relatedOrderId?: string;
+  destinationWarehouseId?: string;
+  /** Override fromCityId (e.g. shipment goes from warehouse city, not route from) */
+  fromCityId?: string;
+  /** Override toCityId */
+  toCityId?: string;
+}
+
+export function createShipment(params: CreateShipmentParams): Shipment {
+  const {
+    route,
+    mode,
+    cargoTons,
+    currentGameTime,
+    cargoDescription,
+    cargo,
+    purpose,
+    relatedOrderId,
+    destinationWarehouseId,
+    fromCityId,
+    toCityId,
+  } = params;
   const duration = calculateShipmentDuration(route, mode);
   const arrivalTime = new Date(currentGameTime.getTime() + duration * 60 * 60 * 1000);
   return {
     id: nanoid(8),
-    fromCityId: route.fromCityId,
-    toCityId: route.toCityId,
+    fromCityId: fromCityId ?? route.fromCityId,
+    toCityId: toCityId ?? route.toCityId,
     routeId: route.id,
     mode,
     cargoTons,
     cargoDescription,
+    cargo: cargo ?? [],
+    purpose: purpose ?? 'manual',
+    relatedOrderId,
+    destinationWarehouseId,
     departureTime: currentGameTime.toISOString(),
     arrivalTime: arrivalTime.toISOString(),
     status: 'in-transit',

@@ -139,6 +139,78 @@
     "medium": "🟡 средний",
     "high": "🔴 высокий"
   },
+  "topbar": {
+    "procurement": "🛒 Закупки",
+    "contracts": "📋 Контракты",
+    "inventory": "📦 Инвентарь"
+  },
+  "procurement": {
+    "title": "Закупки у поставщиков",
+    "leadTime": "Lead time: {{days}} дн.",
+    "reliability": "Надёжность: {{percent}}",
+    "minOrder": "Мин. заказ: {{qty}} ед.",
+    "quantity": "Количество",
+    "order": "Заказать",
+    "summary": "{{total}} • {{tons}} т • {{pallets}} паллет • прибытие ~{{date}}",
+    "category": "Категория",
+    "toast": {
+      "placed": "Заказ оформлен: {{product}} × {{qty}} от {{supplier}}",
+      "delivered": "Поставка прибыла: {{description}}",
+      "notEnoughCash": "Недостаточно средств на закупку",
+      "belowMin": "Минимальный размер заказа: {{min}}",
+      "noDock": "На складе назначения нет дока — приём груза невозможен",
+      "noRoute": "Нет маршрута между поставщиком и складом",
+      "notInCatalog": "Этого товара нет в каталоге поставщика"
+    }
+  },
+  "contracts": {
+    "title": "Контракты на продажу",
+    "available": "Доступные",
+    "accepted": "Принятые",
+    "fulfilled": "Завершённые",
+    "accept": "Принять",
+    "fulfill": "Выполнить",
+    "cancel": "Отказаться",
+    "deadline": "Срок до: {{date}}",
+    "acceptIn": "Принять до: {{date}}",
+    "deliveryFrom": "Откуда отправить",
+    "deliveryMode": "Режим",
+    "send": "Отправить",
+    "penalty": "Штраф: {{amount}}",
+    "revenue": "Выручка: {{amount}}",
+    "empty": "Нет контрактов в этой вкладке"
+  },
+  "contract": {
+    "toast": {
+      "accepted": "Контракт принят: {{qty}} × {{product}} → {{city}}",
+      "dispatched": "Отгрузка по контракту: {{qty}} × {{product}}",
+      "fulfilled": "Контракт выполнен: +{{revenue}}",
+      "expired": "Упущенные контракты: {{count}}",
+      "failed": "Сорванные контракты: {{count}} • штраф {{penalty}}",
+      "new": "Новые контракты: {{count}}",
+      "cancelled": "Контракт отменён. Штраф: {{penalty}}",
+      "notEnoughStock": "На складе недостаточно товара",
+      "noRoute": "Нет подходящего маршрута"
+    }
+  },
+  "inventory": {
+    "title": "Инвентарь склада: {{warehouse}}",
+    "summary": "{{used}}/{{total}} паллет • стоимость {{value}}",
+    "all": "Все",
+    "empty": "Склад пуст. Закажите товары у поставщиков.",
+    "col": {
+      "product": "Товар",
+      "qty": "Кол-во",
+      "pallets": "Паллет",
+      "avgPrice": "Средн. закупка",
+      "value": "Стоимость"
+    }
+  },
+  "category": {
+    "A": "A",
+    "B": "B",
+    "C": "C"
+  },
   "warehouse": {
     "title": "Главный склад",
     "build": "🔨 Строить",

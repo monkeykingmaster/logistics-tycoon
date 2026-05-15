@@ -139,6 +139,78 @@
     "medium": "🟡 medium",
     "high": "🔴 high"
   },
+  "topbar": {
+    "procurement": "🛒 Procurement",
+    "contracts": "📋 Contracts",
+    "inventory": "📦 Inventory"
+  },
+  "procurement": {
+    "title": "Procurement",
+    "leadTime": "Lead time: {{days}} d",
+    "reliability": "Reliability: {{percent}}",
+    "minOrder": "Min order: {{qty}} units",
+    "quantity": "Quantity",
+    "order": "Order",
+    "summary": "{{total}} • {{tons}} t • {{pallets}} pallets • arrives ~{{date}}",
+    "category": "Category",
+    "toast": {
+      "placed": "Order placed: {{product}} × {{qty}} from {{supplier}}",
+      "delivered": "Delivery arrived: {{description}}",
+      "notEnoughCash": "Not enough cash for procurement",
+      "belowMin": "Minimum order: {{min}}",
+      "noDock": "Destination warehouse has no dock",
+      "noRoute": "No route between supplier and warehouse",
+      "notInCatalog": "Product not in this supplier's catalog"
+    }
+  },
+  "contracts": {
+    "title": "Sales contracts",
+    "available": "Available",
+    "accepted": "Accepted",
+    "fulfilled": "Completed",
+    "accept": "Accept",
+    "fulfill": "Fulfill",
+    "cancel": "Cancel",
+    "deadline": "Deadline: {{date}}",
+    "acceptIn": "Accept by: {{date}}",
+    "deliveryFrom": "Ship from",
+    "deliveryMode": "Mode",
+    "send": "Send",
+    "penalty": "Penalty: {{amount}}",
+    "revenue": "Revenue: {{amount}}",
+    "empty": "No contracts in this tab"
+  },
+  "contract": {
+    "toast": {
+      "accepted": "Contract accepted: {{qty}} × {{product}} → {{city}}",
+      "dispatched": "Contract shipment: {{qty}} × {{product}}",
+      "fulfilled": "Contract fulfilled: +{{revenue}}",
+      "expired": "Expired contracts: {{count}}",
+      "failed": "Failed contracts: {{count}} • penalty {{penalty}}",
+      "new": "New contracts: {{count}}",
+      "cancelled": "Contract cancelled. Penalty: {{penalty}}",
+      "notEnoughStock": "Warehouse stock too low",
+      "noRoute": "No suitable route"
+    }
+  },
+  "inventory": {
+    "title": "Inventory: {{warehouse}}",
+    "summary": "{{used}}/{{total}} pallets • value {{value}}",
+    "all": "All",
+    "empty": "Warehouse empty. Order from suppliers.",
+    "col": {
+      "product": "Product",
+      "qty": "Qty",
+      "pallets": "Pallets",
+      "avgPrice": "Avg purchase",
+      "value": "Value"
+    }
+  },
+  "category": {
+    "A": "A",
+    "B": "B",
+    "C": "C"
+  },
   "warehouse": {
     "title": "Main warehouse",
     "build": "🔨 Build",
