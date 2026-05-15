@@ -70,14 +70,17 @@ export function estimateEOQInputsForProduct(
 
   const orderingCost = TRANSPORT_MODES.truck.fixedCost; // 5 000 ₽
   const warehouse = state.warehouses[0];
-  let holdingCostPerUnit = 1;
+  // Rent share per unit per year
+  let rentSharePerUnit = 1;
   if (warehouse) {
     const annualRent = warehouse.monthlyRent * 12;
     const totalCapacityPallets = Math.max(1, getTotalCapacity(warehouse));
-    holdingCostPerUnit = Math.max(
-      1,
-      Math.round(annualRent / totalCapacityPallets / product.unitsPerPallet),
-    );
+    rentSharePerUnit = annualRent / totalCapacityPallets / product.unitsPerPallet;
   }
+  // Cost of capital: 15% annual on the average inventory value
+  // — frozen money in inventory has an opportunity cost.
+  const COST_OF_CAPITAL_RATE = 0.15;
+  const costOfCapital = product.basePrice * COST_OF_CAPITAL_RATE;
+  const holdingCostPerUnit = Math.max(1, Math.round(rentSharePerUnit + costOfCapital));
   return { annualDemand, orderingCost, holdingCostPerUnit };
 }

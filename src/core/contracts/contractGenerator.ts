@@ -1,12 +1,16 @@
 import { nanoid } from 'nanoid';
 import { CITIES } from '@/data/cities';
 import { getProductsByCategory } from '@/data/products';
-import type { ProductCategory, SalesContract } from '@/core/types';
+import { getDemandSpike } from '@/core/events/eventEffects';
+import type { ActiveEffect, ProductCategory, SalesContract } from '@/core/types';
 
 export const CONTRACT_GENERATION_INTERVAL_DAYS = 2;
 export const MAX_ACTIVE_CONTRACTS = 12;
 
-export function generateRandomContract(currentTime: Date): SalesContract | null {
+export function generateRandomContract(
+  currentTime: Date,
+  activeEffects: ActiveEffect[] = [],
+): SalesContract | null {
   const candidates = CITIES.filter((c) => c.id !== 'moscow');
   if (candidates.length === 0) return null;
   const city = candidates[Math.floor(Math.random() * candidates.length)];
@@ -20,9 +24,10 @@ export function generateRandomContract(currentTime: Date): SalesContract | null 
   if (!product) return null;
 
   const baseQuantity = cat === 'A' ? 50 : cat === 'B' ? 100 : 500;
+  const spike = getDemandSpike(activeEffects, cat);
   const quantity = Math.max(
     1,
-    Math.round(baseQuantity * city.demandMultiplier * (0.7 + Math.random() * 0.6)),
+    Math.round(baseQuantity * city.demandMultiplier * spike * (0.7 + Math.random() * 0.6)),
   );
 
   const pricePerUnit = Math.max(

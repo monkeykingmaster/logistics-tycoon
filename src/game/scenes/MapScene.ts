@@ -5,13 +5,16 @@ import { latLonToMap, MAP_HEIGHT, MAP_WIDTH } from '@/core/routing/mapProjection
 import { CAMERA_PAN_SPEED, CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN } from '@/data/balance';
 import { TRANSPORT_ICONS } from '@/data/transportModes';
 import { getShipmentProgress } from '@/core/routing/shipments';
+import { isRouteBlocked } from '@/core/events/eventEffects';
 import { useGameStore } from '@/store/gameStore';
 import type { Shipment } from '@/core/types';
 
 const BG_COLOR = '#F5F0E5';
 const ROUTE_COLOR = 0x404040;
+const ROUTE_BLOCKED_COLOR = 0xe63946;
 const ROUTE_ALPHA = 0.25;
 const ROUTE_HOVER_ALPHA = 0.85;
+const ROUTE_BLOCKED_ALPHA = 0.75;
 const HUB_COLOR = 0xff8b3d;
 const CITY_COLOR = 0x2b4570;
 
@@ -28,6 +31,7 @@ export class MapScene extends Phaser.Scene {
   private shipmentLayer!: Phaser.GameObjects.Container;
   private routeLines: RouteLineEntry[] = [];
   private unsubShipments?: () => void;
+  private unsubEffects?: () => void;
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private wasd!: Record<'W' | 'A' | 'S' | 'D', Phaser.Input.Keyboard.Key>;
   private hoveredRouteId: string | null = null;
@@ -90,6 +94,14 @@ export class MapScene extends Phaser.Scene {
       {
         equalityFn: (a, b) =>
           a.shipments === b.shipments && a.gameDate === b.gameDate,
+      },
+    );
+
+    this.unsubEffects = useGameStore.subscribe(
+      (s) => s.activeEffects,
+      () => this.repaintRoutes(),
+      {
+        equalityFn: (a, b) => a === b,
       },
     );
 
@@ -167,14 +179,23 @@ export class MapScene extends Phaser.Scene {
     }
     if (found === this.hoveredRouteId) return;
     this.hoveredRouteId = found;
+    this.repaintRoutes();
+  }
+
+  private repaintRoutes() {
+    const effects = useGameStore.getState().activeEffects;
     for (const entry of this.routeLines) {
-      const isHovered = entry.routeId === found;
+      const isHovered = entry.routeId === this.hoveredRouteId;
+      const blocked = isRouteBlocked(effects, entry.routeId);
+      const color = blocked ? ROUTE_BLOCKED_COLOR : ROUTE_COLOR;
+      const alpha = blocked
+        ? ROUTE_BLOCKED_ALPHA
+        : isHovered
+          ? ROUTE_HOVER_ALPHA
+          : ROUTE_ALPHA;
+      const width = blocked ? 3 : isHovered ? 3 : 2;
       entry.graphics.clear();
-      entry.graphics.lineStyle(
-        isHovered ? 3 : 2,
-        ROUTE_COLOR,
-        isHovered ? ROUTE_HOVER_ALPHA : ROUTE_ALPHA,
-      );
+      entry.graphics.lineStyle(width, color, alpha);
       const route = ROUTES.find((r) => r.id === entry.routeId);
       if (!route) continue;
       const from = CITIES.find((c) => c.id === route.fromCityId);
@@ -267,6 +288,7 @@ export class MapScene extends Phaser.Scene {
 
   private cleanup() {
     this.unsubShipments?.();
+    this.unsubEffects?.();
     this.routeLines = [];
   }
 }

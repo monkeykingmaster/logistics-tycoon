@@ -160,7 +160,8 @@
       "triggered": "Событие",
       "expired": "Эффект завершён",
       "cost": "Списано {{amount}}",
-      "revenue": "Получено +{{amount}}"
+      "revenue": "Получено +{{amount}}",
+      "supplierAffected": "Поставщик {{supplier}} затронут событием"
     }
   },
   "effectsBadge": {
@@ -222,6 +223,8 @@
     "category": "Категория",
     "toast": {
       "placed": "Заказ оформлен: {{product}} × {{qty}} от {{supplier}}",
+      "delayed": "Задержка поставки: {{supplier}} опаздывает на {{hours}} ч",
+      "routeBlocked": "Маршрут заблокирован событием — закупка невозможна",
       "delivered": "Поставка прибыла: {{description}}",
       "notEnoughCash": "Недостаточно средств на закупку",
       "belowMin": "Минимальный размер заказа: {{min}}",
@@ -257,7 +260,8 @@
       "new": "Новые контракты: {{count}}",
       "cancelled": "Контракт отменён. Штраф: {{penalty}}",
       "notEnoughStock": "На складе недостаточно товара",
-      "noRoute": "Нет подходящего маршрута"
+      "noRoute": "Нет подходящего маршрута",
+      "routeBlocked": "Маршрут заблокирован событием"
     }
   },
   "inventory": {
@@ -301,7 +305,8 @@
       "pallets": "{{used}} / {{total}} паллет",
       "overflow": "+{{count}} переполнение, −{{penalty}}",
       "dockOk": "🚛 Док: ОК",
-      "dockMissing": "⚠️ Док отсутствует"
+      "dockMissing": "⚠️ Док отсутствует",
+      "reducedByEvent": "⚠️ Вместимость снижена событием"
     },
     "debug": {
       "title": "DEV: паллеты",

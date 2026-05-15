@@ -58,6 +58,7 @@ import {
   getRouteTimeMultiplier,
   isRouteBlocked,
   getSupplierLeadTimeBonus,
+  getSupplierReliabilityPenalty,
   randomSupplierId,
 } from '@/core/events/eventEffects';
 import { buildDemoSalesHistory } from '@/core/economy/abcxyz';
@@ -649,15 +650,28 @@ export const useGameStore = create<GameStore>()(
           toCityId: destWh.city,
           processingDays: supplier.leadTimeDays + supplierLeadBonus,
         });
-        // Apply route delay multiplier to the in-transit portion only.
-        // baseShipment already has processingDays in arrivalTime.
         const dep = new Date(baseShipment.departureTime).getTime();
         const arr = new Date(baseShipment.arrivalTime).getTime();
         const processingMs = (supplier.leadTimeDays + supplierLeadBonus) * 24 * 60 * 60 * 1000;
         const transitMs = (arr - dep - processingMs) * routeMult;
+        // Reliability dice: effective = supplier.reliability - effect penalty.
+        // On miss, add 12-48 game hours of random delay.
+        const reliabilityPenalty = getSupplierReliabilityPenalty(s.activeEffects, supplier.id);
+        const effectiveReliability = Math.max(0.2, supplier.reliability - reliabilityPenalty);
+        const reliabilityDelayMs =
+          Math.random() > effectiveReliability
+            ? (12 + Math.random() * 36) * 60 * 60 * 1000
+            : 0;
+        if (reliabilityDelayMs > 0) {
+          get().showToast({
+            type: 'warning',
+            title: 'procurement.toast.delayed',
+            params: { hours: Math.round(reliabilityDelayMs / 3_600_000), supplier: supplier.name },
+          });
+        }
         const shipment = {
           ...baseShipment,
-          arrivalTime: new Date(dep + processingMs + transitMs).toISOString(),
+          arrivalTime: new Date(dep + processingMs + transitMs + reliabilityDelayMs).toISOString(),
         };
 
         const orderId = nanoid(8);
@@ -1275,8 +1289,9 @@ function processContractLifecycle(
   if (shouldGenerateContracts(get().contractGeneratorLastTick, now, activeAvailable)) {
     const count = 1 + Math.floor(Math.random() * 3);
     const newOnes: SalesContract[] = [];
+    const effects = get().activeEffects;
     for (let i = 0; i < count; i++) {
-      const c = generateRandomContract(now);
+      const c = generateRandomContract(now, effects);
       if (c) newOnes.push(c);
     }
     set((draft) => {
@@ -1350,10 +1365,21 @@ function applyTemplateEffects(
       continue;
     }
     // duration effect
-    const target =
-      eff.target.type === 'supplier' && (eff.target.ids?.length ?? 0) === 0
-        ? { ...eff.target, ids: [randomSupplierId()] }
-        : expandTarget(eff.target);
+    let target = eff.target;
+    if (eff.target.type === 'supplier' && (eff.target.ids?.length ?? 0) === 0) {
+      const pickedId = randomSupplierId();
+      target = { ...eff.target, ids: [pickedId] };
+      const picked = getSupplier(pickedId);
+      if (picked) {
+        get().showToast({
+          type: 'warning',
+          title: 'event.toast.supplierAffected',
+          params: { supplier: picked.name },
+        });
+      }
+    } else {
+      target = expandTarget(eff.target);
+    }
     const startDate = get().gameDate;
     const endDate = new Date(startDate);
     endDate.setDate(endDate.getDate() + eff.durationDays);

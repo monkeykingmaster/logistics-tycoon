@@ -160,7 +160,8 @@
       "triggered": "Event",
       "expired": "Effect ended",
       "cost": "−{{amount}}",
-      "revenue": "+{{amount}}"
+      "revenue": "+{{amount}}",
+      "supplierAffected": "Supplier {{supplier}} hit by event"
     }
   },
   "effectsBadge": {
@@ -222,6 +223,8 @@
     "category": "Category",
     "toast": {
       "placed": "Order placed: {{product}} × {{qty}} from {{supplier}}",
+      "delayed": "Delivery delay: {{supplier}} late by {{hours}} h",
+      "routeBlocked": "Route blocked by event — cannot order",
       "delivered": "Delivery arrived: {{description}}",
       "notEnoughCash": "Not enough cash for procurement",
       "belowMin": "Minimum order: {{min}}",
@@ -257,7 +260,8 @@
       "new": "New contracts: {{count}}",
       "cancelled": "Contract cancelled. Penalty: {{penalty}}",
       "notEnoughStock": "Warehouse stock too low",
-      "noRoute": "No suitable route"
+      "noRoute": "No suitable route",
+      "routeBlocked": "Route blocked by an event"
     }
   },
   "inventory": {
@@ -301,7 +305,8 @@
       "pallets": "{{used}} / {{total}} pallets",
       "overflow": "+{{count}} overflow, −{{penalty}}",
       "dockOk": "🚛 Dock: OK",
-      "dockMissing": "⚠️ No dock"
+      "dockMissing": "⚠️ No dock",
+      "reducedByEvent": "⚠️ Capacity reduced by event"
     },
     "debug": {
       "title": "DEV: pallets",
