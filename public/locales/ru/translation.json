@@ -142,7 +142,74 @@
   "topbar": {
     "procurement": "🛒 Закупки",
     "contracts": "📋 Контракты",
-    "inventory": "📦 Инвентарь"
+    "inventory": "📦 Инвентарь",
+    "tools": "📐 Инструменты",
+    "randomEvent": "🎲 Случайное событие"
+  },
+  "event": {
+    "title": "Событие",
+    "effectsHeader": "Эффекты",
+    "noEffects": "Эффектов нет",
+    "ok": "Понял",
+    "categoryNatural": "🌍 Природное",
+    "categoryPolitical": "🏛️ Политическое",
+    "categoryOperational": "⚙️ Операционное",
+    "active": "Активно",
+    "expiresIn": "ещё {{days}} дн",
+    "toast": {
+      "triggered": "Событие",
+      "expired": "Эффект завершён",
+      "cost": "Списано {{amount}}",
+      "revenue": "Получено +{{amount}}"
+    }
+  },
+  "effectsBadge": {
+    "none": "🟢 Нет событий",
+    "many": "⚠️ {{count}} активных",
+    "listTitle": "Активные эффекты"
+  },
+  "tools": {
+    "title": "📐 Инструменты",
+    "eoq": "📦 EOQ",
+    "abcxyz": "📊 ABC/XYZ",
+    "safetyStock": "🛡️ Страховой запас",
+    "common": {
+      "product": "Товар",
+      "supplier": "Поставщик",
+      "compute": "Рассчитать",
+      "autoFill": "Автоподстановка",
+      "showSteps": "Показать решение",
+      "hideSteps": "Скрыть решение"
+    },
+    "eoqUi": {
+      "Dlabel": "D — годовой спрос (ед/год)",
+      "Slabel": "S — стоимость одного заказа (₽)",
+      "Hlabel": "H — стоимость хранения 1 ед в год (₽)",
+      "resultTitle": "Оптимальный размер заказа",
+      "orderingPerYear": "Заказов в год: {{n}}",
+      "cycle": "Цикл: {{days}} дн",
+      "annualCost": "Годовые издержки: {{amount}}",
+      "applyToProcurement": "Применить в закупках"
+    },
+    "abcxyzUi": {
+      "run": "Запустить анализ",
+      "dataPoints": "На основе {{n}} продаж",
+      "fewData": "Мало данных, для надёжного анализа сыграйте больше или включите демо-данные.",
+      "demoBtn": "Использовать демо-данные",
+      "matrixTitle": "Матрица ABC × XYZ",
+      "tableTitle": "Детально",
+      "rec": "Рекомендации",
+      "recAX": "AX ({{n}}): основа бизнеса, минимальный запас, автозаказ.",
+      "recAY": "AY ({{n}}): стабильный спрос, нужны прогнозы.",
+      "recCZ": "CZ ({{n}}): кандидаты на вывод из ассортимента."
+    },
+    "ssUi": {
+      "sigma": "σ — std отклонение спроса (ед/день)",
+      "L": "L — lead time (дн)",
+      "service": "Уровень сервиса",
+      "result": "Страховой запас",
+      "explain": "Z = {{z}}, σ = {{sigma}}, L = {{L}}"
+    }
   },
   "procurement": {
     "title": "Закупки у поставщиков",

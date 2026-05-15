@@ -2,6 +2,83 @@ export type ProductCategory = 'A' | 'B' | 'C';
 export type DemandClass = 'X' | 'Y' | 'Z';
 export type EventCategory = 'natural' | 'political' | 'operational';
 export type Severity = 1 | 2 | 3 | 4 | 5;
+export type EventSeverity = 1 | 2 | 3 | 4 | 5;
+
+export type EffectType =
+  | 'price_increase'
+  | 'route_block'
+  | 'route_delay'
+  | 'supplier_delay'
+  | 'reliability_drop'
+  | 'capacity_loss'
+  | 'demand_spike'
+  | 'instant_cost'
+  | 'instant_revenue';
+
+export interface EffectTarget {
+  type: 'category' | 'product' | 'supplier' | 'route' | 'warehouse' | 'all';
+  ids?: string[];
+  /** runtime hint: collect routes whose endpoints include any of these city ids */
+  routesToCity?: string[];
+}
+
+export interface EventEffect {
+  type: EffectType;
+  target: EffectTarget;
+  /** percent (0.15 = +15%), days, or rubles depending on type */
+  magnitude: number;
+  /** 0 for instant; otherwise duration in days */
+  durationDays: number;
+}
+
+export interface EventChoice {
+  id: string;
+  label: string;
+  description: string;
+  effects: EventEffect[];
+}
+
+export interface EventTemplate {
+  id: string;
+  category: EventCategory;
+  baseSeverity: EventSeverity;
+  emoji: string;
+  title: string;
+  description: string;
+  newsHeadline: string;
+  effects: EventEffect[];
+  choices?: EventChoice[];
+  /** higher = more frequent in random pick */
+  weight: number;
+}
+
+export interface ActiveEffect {
+  id: string;
+  templateId: string;
+  type: EffectType;
+  target: EffectTarget;
+  magnitude: number;
+  startDate: string;
+  endDate: string;
+  sourceTitle: string;
+  sourceEmoji: string;
+}
+
+export interface SalesRecord {
+  date: string;
+  productId: string;
+  cityId: string;
+  quantity: number;
+  revenue: number;
+  contractId: string;
+}
+
+export interface EventSchedulerState {
+  lastTriggerDate: string;
+  nextScheduledDate: string;
+  triggerCountThisMonth: number;
+  lastEventId: string | null;
+}
 export type GameSpeed = 'paused' | 'normal' | 'fast' | 'ultra';
 export type GameStatus = 'menu' | 'playing' | 'paused' | 'victory' | 'gameover';
 export type Screen = 'menu' | 'game' | 'teacher';
@@ -249,25 +326,6 @@ export interface Order {
   deliveredAt?: Date;
 }
 
-export interface GameEvent {
-  id: string;
-  templateId: string;
-  category: EventCategory;
-  severity: Severity;
-  title: string;
-  description: string;
-  startedAt: Date;
-  durationDays: number;
-  affectedCityIds?: string[];
-  effects: EventEffect[];
-}
-
-export interface EventEffect {
-  kind: 'priceMultiplier' | 'demandMultiplier' | 'speedMultiplier' | 'blockRoute' | 'damage';
-  target?: string;
-  value: number;
-}
-
 export interface Player {
   companyName: string;
   money: number;
@@ -323,6 +381,11 @@ export interface GameState {
   salesContracts: SalesContract[];
   /** ISO timestamp of the last contract-generator pass */
   contractGeneratorLastTick: string;
+  activeEffects: ActiveEffect[];
+  eventScheduler: EventSchedulerState;
+  salesHistory: SalesRecord[];
+  /** event template id awaiting player choice (game pauses while non-null) */
+  pendingEventModal: string | null;
 }
 
 export interface SaveData {

@@ -3,6 +3,7 @@ import { Menu, TrendingUp, TrendingDown, Wallet } from 'lucide-react';
 import { useGameStore, selectValuation, selectCurrentMonth } from '@/store/gameStore';
 import { SpeedControls } from '@/ui/components/SpeedControls';
 import { Button } from '@/ui/components/button';
+import { ActiveEffectsBadge } from '@/ui/events/ActiveEffectsBadge';
 import {
   formatGameDate,
   formatMoney,
@@ -49,6 +50,7 @@ export function HUD({ onMenuClick }: HUDProps) {
               {formatGameDate(gameDate)}
             </span>
           </div>
+          <ActiveEffectsBadge />
         </div>
 
         <div className="ml-auto flex items-center gap-4">

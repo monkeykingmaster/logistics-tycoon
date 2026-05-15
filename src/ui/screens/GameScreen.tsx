@@ -13,6 +13,9 @@ import { TopBarButtons } from '@/ui/common/TopBarButtons';
 import { ProcurementPanel } from '@/ui/procurement/ProcurementPanel';
 import { ContractsPanel } from '@/ui/contracts/ContractsPanel';
 import { InventoryPanel } from '@/ui/inventory/InventoryPanel';
+import { ToolsPanel } from '@/ui/tools/ToolsPanel';
+import { EventModal } from '@/ui/events/EventModal';
+import { Button } from '@/ui/components/button';
 import { useGameStore } from '@/store/gameStore';
 import { gameClock } from '@/core/time/GameClock';
 import type { GameSpeed } from '@/core/types';
@@ -38,6 +41,8 @@ export function GameScreen() {
   const [procurementOpen, setProcurementOpen] = useState(false);
   const [contractsOpen, setContractsOpen] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const triggerEvent = useGameStore((s) => s.triggerEvent);
 
   useEffect(() => {
     gameClock.setSpeed(status === 'playing' ? speed : 'paused');
@@ -120,7 +125,15 @@ export function GameScreen() {
         onOpenProcurement={() => setProcurementOpen(true)}
         onOpenContracts={() => setContractsOpen(true)}
         onOpenInventory={() => setInventoryOpen(true)}
+        onOpenTools={() => setToolsOpen(true)}
       />
+      {import.meta.env.DEV && (
+        <div className="pointer-events-auto fixed bottom-4 left-4 z-20">
+          <Button size="sm" variant="outline" onClick={() => triggerEvent()} className="shadow-md">
+            🎲 Dev: Случайное событие
+          </Button>
+        </div>
+      )}
 
       {isWarehouse && (
         <>
@@ -137,6 +150,15 @@ export function GameScreen() {
       <ProcurementPanel open={procurementOpen} onOpenChange={setProcurementOpen} />
       <ContractsPanel open={contractsOpen} onOpenChange={setContractsOpen} />
       <InventoryPanel open={inventoryOpen} onOpenChange={setInventoryOpen} />
+      <ToolsPanel
+        open={toolsOpen}
+        onOpenChange={setToolsOpen}
+        onApplyEOQ={() => {
+          setToolsOpen(false);
+          setProcurementOpen(true);
+        }}
+      />
+      <EventModal />
       <PauseMenu open={pauseOpen} onOpenChange={setPauseOpen} />
       <GameOverModal />
     </div>

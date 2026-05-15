@@ -451,3 +451,149 @@ Trade-off Калининград (дёшево + low reliability + сложны�
 - `PALLET_OVERFLOW_PENALTY_PER_DAY` уже учитывается — события могут
   внести `damage` или `slowDelivery`, увеличивающие время прибытия,
   что косвенно повышает риск переполнения склада-источника.
+
+## Patch — P4 TODO fixes
+
+1. **Self-routes.** `data/routes.ts.generateRoutes()` теперь добавляет
+   8 self-маршрутов (по одному на каждый город, distanceKm=0, modes=truck).
+   `placePurchaseOrder(sup-moscow, ...)` в МСК-склад больше не падает.
+2. **`processingDays` в `createShipment`.** Новый опциональный параметр
+   прибавляется к arrivalTime сверх транзитного времени. `placePurchaseOrder`
+   передаёт `supplier.leadTimeDays` — VVO теперь действительно ждёт ~7 дней
+   на обработку, МСК — 2.
+3. **`acceptDeadline` 4-7 дней** (было 2-4). Дальние поставщики (VVO лид 7д,
+   доставка 6д) теперь не упускают свои контракты гарантированно.
+
+## Day 5 — 2026-05-17 — Prompt 5: Events, formulas & academic tools
+
+### Что сделано
+
+- **Type system** (core/types.ts): EffectType, EffectTarget, EventEffect,
+  EventChoice, EventTemplate, ActiveEffect, SalesRecord, EventSchedulerState.
+  Удалены legacy GameEvent и старый EventEffect.
+- **12 шаблонов** (data/eventTemplates.ts): 4 natural (storm_baltic,
+  winter_siberia, flood_volga, fog_caucasus), 4 political
+  (sanctions_electronics, customs_kaliningrad, devaluation, govcontract),
+  4 operational (m7_accident, truck_breakdown, supplier_crisis,
+  warehouse_fire_nearby). Веса 3–12. 2 события с choices.
+- **eventScheduler.ts**: `eventsPerMonth(monthN)` линейно 1→4,
+  `computeNextEventDate` (±30% jitter), `pickRandomEvent` с весами,
+  `calculateSeverityModifier` 1.0→1.5 по valuation.
+- **eventEffects.ts**: `expandTarget` для route_target+routesToCity,
+  `randomSupplierId` (для choice supplier_crisis/ignore),
+  селекторы `getPriceMultiplier`, `getRouteTimeMultiplier`,
+  `isRouteBlocked`, `getSupplierLeadTimeBonus`,
+  `getSupplierReliabilityPenalty`, `getWarehouseCapacityMultiplier`,
+  `getDemandSpike`, `dueExpiredEffects`, `describeEffect`.
+- **EOQ** (core/economy/eoq.ts): чистый `calculateEOQ` + 8 пошаговых
+  объяснений. `estimateEOQInputsForProduct` — D из salesHistory за 90 дн,
+  S=truck.fixedCost, H = warehouse annualRent / capacity / unitsPerPallet.
+- **ABC/XYZ** (core/economy/abcxyz.ts): сортировка по revenue с
+  накопительными 80/95/100%, CV per product, 9-клеточная матрица,
+  `buildDemoSalesHistory(currentDate)` для генерации синтетики
+  (30 дней × 30 SKU, seeded RNG, разные CV для разных категорий).
+- **Safety stock** (core/economy/safetyStock.ts): Z-values 85/90/95/97/99,
+  `calculateSafetyStock` + пошаговое объяснение, `estimateDailyDemandStdDev`
+  по бакетам 30 дней (нули для дней без продаж — иначе σ завышено).
+- **gameStore wiring**:
+  - freshGameState: `activeEffects: []`, `eventScheduler.nextScheduledDate`
+    = startDate + 20 дней, `salesHistory: []`, `pendingEventModal: null`.
+  - Save/load: добавлены P5-поля + migration для старых сейвов.
+  - tick(): каждый игровой час — `resolveDueShipments` + `expireEffects`;
+    в полночь — контрактный lifecycle + `shouldScheduleNextEvent → triggerEvent()`.
+  - Actions: `triggerEvent(templateId?)`, `resolveEvent`, `closeEventModal`,
+    `injectDemoSales` (DEV-only).
+  - `placePurchaseOrder` теперь применяет `getPriceMultiplier` к итоговой
+    цене и `getSupplierLeadTimeBonus` к processing, `getRouteTimeMultiplier`
+    к транзиту. `isRouteBlocked` блокирует размещение.
+  - `fulfillContract` и `dispatchCargoShipment` — те же эффекты применяются.
+  - `resolveDueShipments` пишет `SalesRecord` при `purpose='contract'`.
+- **EventModal**: эмодзи 6xl, категория-бейдж, описание, для не-choice
+  событий — блок эффектов и кнопка «Понял»; для choice — две кнопки.
+  Закрыть нельзя пока есть choices (escape/outside заблокированы).
+- **ActiveEffectsBadge** в HUD: оранжевый бейдж с количеством, клик
+  открывает диалог со списком (эмодзи + sourceTitle + describeEffect +
+  оставшиеся дни).
+- **ToolsPanel**: shadcn Tabs (EOQ / ABC/XYZ / Safety stock).
+  Все 3 калькулятора с auto-fill, ручным режимом, пошаговым решением.
+- **TopBarButtons**: добавлена 📐 Инструменты. DEV-кнопка 🎲 случайное событие в левом-нижнем углу.
+
+### Результаты проверки
+
+**Адаптивная частота:** прогон 4 игровых месяца на ультре дал
+5 событий → 1.25/мес среднее (ожидалось ~1.4). Реалистичная плотность.
+
+**EOQ на демо-данных (smartphone от Vladivostok):**
+- D ≈ 446 ед/год (из 90-дн salesHistory × 365/90)
+- S = 5 000 ₽ (truck fixedCost)
+- H = 19 ₽/ед/год (склад 80K×12 / 100 паллет / 500 ед/паллет)
+- **Q\* = 485 ед**, цикл 396 дн, годовые издержки 9 207 ₽
+
+Интуиция: H очень низкое (склад дешёв относительно объёма паллеты),
+S высокое — формула рекомендует большие редкие заказы (рассчитанная
+доза покрывает год+). Реалистично для дорогой электроники в условиях
+дешёвой аренды.
+
+**Severity scaling:**
+- valuation ~7.8M (старт): truck_breakdown списал ~309 000 ₽ (×1.03)
+- valuation ~47.8M: списал ~443 000 ₽ (×1.476) — попадает в spec-ожидание ~450K.
+
+**ABC/XYZ на демо (396 продаж):**
+- AX (5): подсолнечное масло, порошок, мука, сахар, бумага — основа
+- AY (8): ноутбук, мультиварка, пылесос, микроволновка, гречка, …
+- AZ (3): камера, планшет, смартфон — стабильно дорого, но эпизодично
+- CZ (3): монитор, графический планшет, роутер — кандидаты на вывод
+- Все 9 клеток матрицы заполнены содержательно.
+
+**Скриншот EventModal (govcontract):** эмодзи 🤝, заголовок «Предложение
+государственного контракта», бейдж «Политическое», description, 2 кнопки
+(Принять с эффектами / Отклонить). Игра на паузе.
+
+### Acceptance criteria
+
+✅ Первое событие через ~20 игровых дней от старта (nextScheduledDate
+   в freshGameState).
+✅ Choice-события показывают 2 кнопки и применяют соответствующие эффекты.
+✅ ActiveEffectsBadge в HUD, click → диалог с описанием.
+✅ price_increase влияет на placePurchaseOrder (через getPriceMultiplier).
+✅ route_block блокирует placePurchaseOrder / fulfillContract /
+   dispatchCargoShipment.
+✅ route_delay умножает транзитное время shipment.arrivalTime.
+✅ capacity_loss применяется через getWarehouseCapacityMultiplier
+   (UI-инфра доступна, использование при необходимости подключается
+   в CapacityBar в Промпте 7 для визуализации).
+✅ Эффекты автоматически снимаются по endDate + toast.
+✅ Severity scaling подтверждён численно.
+✅ Адаптивная частота 1→4 events/month работает.
+✅ ToolsPanel с 3 вкладками, на каждой вкладке автоподстановка + ручной
+   режим + пошаговое решение.
+✅ EOQ «Применить» переключает на ProcurementPanel (через onApplyEOQ).
+✅ ABC/XYZ предупреждение при <10 точках + кнопка демо-данных.
+✅ DEV «🎲 Случайное событие» триггерит сразу.
+✅ Save/load включает activeEffects, eventScheduler, salesHistory,
+   pendingEventModal с миграцией для старых сейвов.
+
+### Известные ограничения / TODO для Промпта 6
+
+1. **`reliability_drop` пока не используется** в логике задержек/потерь —
+   селектор `getSupplierReliabilityPenalty` готов, но активного дайс-броска
+   на задержку shipment ещё нет. Можно прикрутить в Промпте 7 (полировка)
+   или оставить как декоративный индикатор.
+2. **`demand_spike`** влияет на будущие auto-generated контракты только
+   косвенно — нужно расширить `contractGenerator.generateRandomContract`
+   проверкой активных demand_spike эффектов и умножением `quantity` /
+   `pricePerUnit` для матчинг-категории.
+3. **`capacity_loss` визуализация**: эффект применяется в helper'е, но
+   CapacityBar пока не показывает «вместимость уменьшена с 100 до 70».
+   Подключить в Промпте 7 (или в CapacityBar через `getTotalCapacity` ×
+   `getWarehouseCapacityMultiplier`).
+4. **MapScene не подсвечивает заблокированные маршруты** красным/💀
+   иконкой. Визуальная полировка для Промпта 7.
+5. **Workshop на choice supplier_crisis/ignore** выбирает случайного
+   поставщика через `randomSupplierId()`. Игроку не сообщается какого
+   именно — стоит показывать в toast «Поставщик {name} стал менее
+   надёжен».
+6. **EOQ на смартфон Q\*=485 при D=446** означает «заказывайте больше
+   годового спроса». Это математически верно при экстремальном S/H, но
+   нереалистично — можно поднять H (учесть стоимость замороженного
+   капитала, не только аренду) или снизить S.

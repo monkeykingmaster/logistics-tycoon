@@ -7,9 +7,15 @@ interface Props {
   onOpenProcurement: () => void;
   onOpenContracts: () => void;
   onOpenInventory: () => void;
+  onOpenTools: () => void;
 }
 
-export function TopBarButtons({ onOpenProcurement, onOpenContracts, onOpenInventory }: Props) {
+export function TopBarButtons({
+  onOpenProcurement,
+  onOpenContracts,
+  onOpenInventory,
+  onOpenTools,
+}: Props) {
   const { t } = useTranslation();
   const availableContracts = useGameStore((s) =>
     s.salesContracts.filter((c) => c.status === 'available').length,
@@ -36,6 +42,9 @@ export function TopBarButtons({ onOpenProcurement, onOpenContracts, onOpenInvent
       </Button>
       <Button size="sm" variant="outline" onClick={onOpenInventory} className="bg-white/90 shadow-md">
         {t('topbar.inventory')}
+      </Button>
+      <Button size="sm" variant="outline" onClick={onOpenTools} className="bg-white/90 shadow-md">
+        {t('topbar.tools')}
       </Button>
     </div>
   );

@@ -142,7 +142,74 @@
   "topbar": {
     "procurement": "🛒 Procurement",
     "contracts": "📋 Contracts",
-    "inventory": "📦 Inventory"
+    "inventory": "📦 Inventory",
+    "tools": "📐 Tools",
+    "randomEvent": "🎲 Random event"
+  },
+  "event": {
+    "title": "Event",
+    "effectsHeader": "Effects",
+    "noEffects": "No effects",
+    "ok": "Got it",
+    "categoryNatural": "🌍 Natural",
+    "categoryPolitical": "🏛️ Political",
+    "categoryOperational": "⚙️ Operational",
+    "active": "Active",
+    "expiresIn": "{{days}} d left",
+    "toast": {
+      "triggered": "Event",
+      "expired": "Effect ended",
+      "cost": "−{{amount}}",
+      "revenue": "+{{amount}}"
+    }
+  },
+  "effectsBadge": {
+    "none": "🟢 No events",
+    "many": "⚠️ {{count}} active",
+    "listTitle": "Active effects"
+  },
+  "tools": {
+    "title": "📐 Tools",
+    "eoq": "📦 EOQ",
+    "abcxyz": "📊 ABC/XYZ",
+    "safetyStock": "🛡️ Safety stock",
+    "common": {
+      "product": "Product",
+      "supplier": "Supplier",
+      "compute": "Calculate",
+      "autoFill": "Auto-fill",
+      "showSteps": "Show steps",
+      "hideSteps": "Hide steps"
+    },
+    "eoqUi": {
+      "Dlabel": "D — annual demand (units/year)",
+      "Slabel": "S — cost per order (₽)",
+      "Hlabel": "H — holding cost per unit/year (₽)",
+      "resultTitle": "Optimal order quantity",
+      "orderingPerYear": "Orders/year: {{n}}",
+      "cycle": "Cycle: {{days}} d",
+      "annualCost": "Annual cost: {{amount}}",
+      "applyToProcurement": "Apply in procurement"
+    },
+    "abcxyzUi": {
+      "run": "Run analysis",
+      "dataPoints": "Based on {{n}} sales",
+      "fewData": "Not enough data; play more or use demo.",
+      "demoBtn": "Use demo data",
+      "matrixTitle": "ABC × XYZ matrix",
+      "tableTitle": "Details",
+      "rec": "Recommendations",
+      "recAX": "AX ({{n}}): core, minimise stock, auto-order.",
+      "recAY": "AY ({{n}}): stable demand, forecast carefully.",
+      "recCZ": "CZ ({{n}}): candidates to drop."
+    },
+    "ssUi": {
+      "sigma": "σ — daily demand std dev (units)",
+      "L": "L — lead time (days)",
+      "service": "Service level",
+      "result": "Safety stock",
+      "explain": "Z = {{z}}, σ = {{sigma}}, L = {{L}}"
+    }
   },
   "procurement": {
     "title": "Procurement",

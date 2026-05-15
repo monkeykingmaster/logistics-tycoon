@@ -3,9 +3,11 @@ import { subscribeWithSelector } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 import { nanoid } from 'nanoid';
 import type {
+  ActiveEffect,
   ActiveView,
   BuildModeTool,
   CargoItem,
+  EventEffect,
   GameOverReason,
   GameSpeed,
   GameState,
@@ -14,6 +16,7 @@ import type {
   PurchaseOrder,
   Rotation,
   SalesContract,
+  SalesRecord,
   Screen,
   Shipment,
   Toast,
@@ -42,6 +45,28 @@ import {
   generateRandomContract,
   shouldGenerateContracts,
 } from '@/core/contracts/contractGenerator';
+import { getEventTemplate } from '@/data/eventTemplates';
+import {
+  computeNextEventDate,
+  pickRandomEvent,
+  shouldScheduleNextEvent,
+  calculateSeverityModifier,
+} from '@/core/events/eventScheduler';
+import {
+  dueExpiredEffects,
+  expandTarget,
+  getRouteTimeMultiplier,
+  isRouteBlocked,
+  getSupplierLeadTimeBonus,
+  randomSupplierId,
+} from '@/core/events/eventEffects';
+import { buildDemoSalesHistory } from '@/core/economy/abcxyz';
+import { getPriceMultiplier as getPriceMultiplierEff } from '@/core/events/eventEffects';
+import type { Product, Supplier } from '@/core/types';
+
+function getPriceMultiplierFor(state: GameState, product: Product, supplier: Supplier): number {
+  return getPriceMultiplierEff(state.activeEffects, product, supplier);
+}
 import {
   BANKRUPTCY_DAYS_LIMIT,
   BANKRUPTCY_THRESHOLD,
@@ -120,6 +145,13 @@ interface GameStore extends GameState {
     description: string;
   }) => { ok: boolean; reason?: string };
 
+  // Events
+  triggerEvent: (templateId?: string) => void;
+  resolveEvent: (templateId: string, choiceId: string) => void;
+  closeEventModal: () => void;
+  /** DEV: instantly fill salesHistory with synthetic data for ABC/XYZ demo. */
+  injectDemoSales: () => void;
+
   // Warehouse build mode
   enterBuildMode: () => void;
   exitBuildMode: () => void;
@@ -171,6 +203,15 @@ function freshGameState(): GameState {
     purchaseOrders: [],
     salesContracts: seedContracts,
     contractGeneratorLastTick: startDate.toISOString(),
+    activeEffects: [],
+    eventScheduler: {
+      lastTriggerDate: startDate.toISOString(),
+      nextScheduledDate: new Date(startDate.getTime() + 20 * 24 * 60 * 60 * 1000).toISOString(),
+      triggerCountThisMonth: 0,
+      lastEventId: null,
+    },
+    salesHistory: [],
+    pendingEventModal: null,
   };
 }
 
@@ -271,10 +312,23 @@ export const useGameStore = create<GameStore>()(
           if (!s.contractGeneratorLastTick) {
             s.contractGeneratorLastTick = s.gameDate.toISOString();
           }
-          // Ensure inventory[] exists on every warehouse (old saves)
           for (const w of s.warehouses) {
             if (!Array.isArray(w.inventory)) w.inventory = [];
           }
+          // P5 migration
+          if (!Array.isArray(s.activeEffects)) s.activeEffects = [];
+          if (!Array.isArray(s.salesHistory)) s.salesHistory = [];
+          if (!s.eventScheduler) {
+            s.eventScheduler = {
+              lastTriggerDate: s.gameDate.toISOString(),
+              nextScheduledDate: new Date(
+                s.gameDate.getTime() + 20 * 24 * 60 * 60 * 1000,
+              ).toISOString(),
+              triggerCountThisMonth: 0,
+              lastEventId: null,
+            };
+          }
+          if (s.pendingEventModal === undefined) s.pendingEventModal = null;
         });
         gameClock.setSpeed('paused');
         get().showToast({ type: 'success', title: 'toast.loaded' });
@@ -312,6 +366,10 @@ export const useGameStore = create<GameStore>()(
             purchaseOrders: state.purchaseOrders,
             salesContracts: state.salesContracts,
             contractGeneratorLastTick: state.contractGeneratorLastTick,
+            activeEffects: state.activeEffects,
+            eventScheduler: state.eventScheduler,
+            salesHistory: state.salesHistory,
+            pendingEventModal: state.pendingEventModal,
           };
           await saveToIDB(snapshot);
           set((s) => {
@@ -368,6 +426,9 @@ export const useGameStore = create<GameStore>()(
         // Resolve any shipments whose arrival time has passed (every hour).
         resolveDueShipments(set, get, nextDate);
 
+        // Expire effects whose endDate has passed (every hour).
+        expireEffects(set, get, nextDate);
+
         if (!crossedMidnight) return;
 
         const after = get();
@@ -422,6 +483,11 @@ export const useGameStore = create<GameStore>()(
 
         // Contract lifecycle: expire/fail/generate
         processContractLifecycle(set, get, nextDate);
+
+        // Event scheduling
+        if (shouldScheduleNextEvent(get())) {
+          get().triggerEvent();
+        }
 
         void saveSnapshot(get);
       },
@@ -536,7 +602,10 @@ export const useGameStore = create<GameStore>()(
           });
           return { ok: false, reason: 'below-min' };
         }
-        const pricePerUnit = Math.round(product.basePrice * supplier.priceMultiplier);
+        const priceMod = getPriceMultiplierFor(s, product, supplier);
+        const pricePerUnit = Math.round(
+          product.basePrice * supplier.priceMultiplier * priceMod,
+        );
         const totalCost = pricePerUnit * quantity;
         if (s.cash < totalCost) {
           get().showToast({ type: 'error', title: 'procurement.toast.notEnoughCash' });
@@ -561,7 +630,13 @@ export const useGameStore = create<GameStore>()(
         const cargo: CargoItem[] = [{ productId, quantity }];
         const cargoTons = Math.max(0.1, (product.kgPerUnit * quantity) / 1000);
 
-        const shipment = createShipment({
+        if (isRouteBlocked(s.activeEffects, route.id)) {
+          get().showToast({ type: 'error', title: 'procurement.toast.routeBlocked' });
+          return { ok: false, reason: 'route-blocked' };
+        }
+        const supplierLeadBonus = getSupplierLeadTimeBonus(s.activeEffects, supplier.id);
+        const routeMult = getRouteTimeMultiplier(s.activeEffects, route.id);
+        const baseShipment = createShipment({
           route,
           mode,
           cargoTons,
@@ -572,8 +647,18 @@ export const useGameStore = create<GameStore>()(
           destinationWarehouseId: destWh.id,
           fromCityId: supplier.cityId,
           toCityId: destWh.city,
-          processingDays: supplier.leadTimeDays,
+          processingDays: supplier.leadTimeDays + supplierLeadBonus,
         });
+        // Apply route delay multiplier to the in-transit portion only.
+        // baseShipment already has processingDays in arrivalTime.
+        const dep = new Date(baseShipment.departureTime).getTime();
+        const arr = new Date(baseShipment.arrivalTime).getTime();
+        const processingMs = (supplier.leadTimeDays + supplierLeadBonus) * 24 * 60 * 60 * 1000;
+        const transitMs = (arr - dep - processingMs) * routeMult;
+        const shipment = {
+          ...baseShipment,
+          arrivalTime: new Date(dep + processingMs + transitMs).toISOString(),
+        };
 
         const orderId = nanoid(8);
         const po: PurchaseOrder = {
@@ -648,6 +733,10 @@ export const useGameStore = create<GameStore>()(
           get().showToast({ type: 'error', title: 'contract.toast.noRoute' });
           return { ok: false, reason: 'no-route' };
         }
+        if (isRouteBlocked(s.activeEffects, route.id)) {
+          get().showToast({ type: 'error', title: 'contract.toast.routeBlocked' });
+          return { ok: false, reason: 'route-blocked' };
+        }
         const product = getProduct(contract.productId);
         if (!product) return { ok: false, reason: 'no-product' };
         const cargoTons = Math.max(0.1, (product.kgPerUnit * contract.quantity) / 1000);
@@ -666,7 +755,7 @@ export const useGameStore = create<GameStore>()(
           return { ok: false, reason: 'no-cash' };
         }
         const cargo: CargoItem[] = [{ productId: contract.productId, quantity: contract.quantity }];
-        const shipment = createShipment({
+        const baseShip = createShipment({
           route,
           mode,
           cargoTons,
@@ -678,6 +767,13 @@ export const useGameStore = create<GameStore>()(
           fromCityId: wh.city,
           toCityId: contract.cityId,
         });
+        const routeMult = getRouteTimeMultiplier(s.activeEffects, route.id);
+        const dep = new Date(baseShip.departureTime).getTime();
+        const arr = new Date(baseShip.arrivalTime).getTime();
+        const shipment = {
+          ...baseShip,
+          arrivalTime: new Date(dep + (arr - dep) * routeMult).toISOString(),
+        };
 
         set((draft) => {
           const w = draft.warehouses.find((x) => x.id === fromWarehouseId);
@@ -758,7 +854,11 @@ export const useGameStore = create<GameStore>()(
           get().showToast({ type: 'error', title: 'shipment.toast.notEnoughCash' });
           return { ok: false, reason: 'no-cash' };
         }
-        const shipment = createShipment({
+        if (isRouteBlocked(s.activeEffects, route.id)) {
+          get().showToast({ type: 'error', title: 'contract.toast.routeBlocked' });
+          return { ok: false, reason: 'route-blocked' };
+        }
+        const baseShipment = createShipment({
           route,
           mode,
           cargoTons,
@@ -769,6 +869,13 @@ export const useGameStore = create<GameStore>()(
           fromCityId: wh.city,
           toCityId: route.fromCityId === wh.city ? route.toCityId : route.fromCityId,
         });
+        const routeMult = getRouteTimeMultiplier(s.activeEffects, route.id);
+        const depMs = new Date(baseShipment.departureTime).getTime();
+        const arrMs = new Date(baseShipment.arrivalTime).getTime();
+        const shipment = {
+          ...baseShipment,
+          arrivalTime: new Date(depMs + (arrMs - depMs) * routeMult).toISOString(),
+        };
         set((draft) => {
           const w = draft.warehouses.find((x) => x.id === fromWarehouseId);
           if (!w) return;
@@ -923,6 +1030,78 @@ export const useGameStore = create<GameStore>()(
           row[x] = 'empty';
         }),
 
+      // ----- Events -----
+
+      triggerEvent: (templateId) => {
+        const s = get();
+        const template = templateId
+          ? getEventTemplate(templateId)
+          : pickRandomEvent(s.eventScheduler.lastEventId);
+        if (!template) return;
+        // Reschedule
+        const monthN = selectCurrentMonth(s);
+        const next = computeNextEventDate(s.gameDate, monthN);
+        set((draft) => {
+          draft.eventScheduler.lastEventId = template.id;
+          draft.eventScheduler.lastTriggerDate = draft.gameDate.toISOString();
+          draft.eventScheduler.nextScheduledDate = next.toISOString();
+          draft.eventScheduler.triggerCountThisMonth += 1;
+        });
+        if (template.choices && template.choices.length > 0) {
+          // Pause game until player decides
+          set((draft) => {
+            draft.pendingEventModal = template.id;
+            if (draft.speed !== 'paused') {
+              draft.buildMode.previousSpeed = draft.speed;
+              draft.speed = 'paused';
+              draft.status = 'paused';
+            }
+          });
+          gameClock.setSpeed('paused');
+        } else {
+          // Apply auto effects
+          applyTemplateEffects(set, get, template, null);
+        }
+        get().showToast({
+          type: 'info',
+          title: 'event.toast.triggered',
+          description: template.newsHeadline,
+          rawDescription: true,
+        });
+      },
+
+      resolveEvent: (templateId, choiceId) => {
+        const template = getEventTemplate(templateId);
+        if (!template) return;
+        applyTemplateEffects(set, get, template, choiceId);
+        set((draft) => {
+          draft.pendingEventModal = null;
+          // Restore speed if we paused for the modal
+          const prev = draft.buildMode.previousSpeed;
+          if (prev && prev !== 'paused') {
+            draft.speed = prev;
+            draft.status = 'playing';
+            draft.buildMode.previousSpeed = null;
+          }
+        });
+        const speedNow = get().speed;
+        if (speedNow !== 'paused') gameClock.setSpeed(speedNow);
+      },
+
+      closeEventModal: () =>
+        set((s) => {
+          s.pendingEventModal = null;
+        }),
+
+      injectDemoSales: () => {
+        if (!import.meta.env.DEV) return;
+        const now = get().gameDate;
+        const demo = buildDemoSalesHistory(now);
+        set((draft) => {
+          draft.salesHistory = demo as unknown as SalesRecord[];
+        });
+      },
+
       showToast: ({ id, type, title, description, params, rawDescription }) =>
         set((s) => {
           const newId = id ?? nanoid(8);
@@ -990,6 +1169,17 @@ function resolveDueShipments(
           c.fulfilledDate = now.toISOString();
           c.fulfilledByShipmentId = sh.id;
           draft.cash += c.totalRevenue;
+          // Record sale for ABC/XYZ analytics
+          const rec: SalesRecord = {
+            date: now.toISOString(),
+            productId: c.productId,
+            cityId: c.cityId,
+            quantity: c.quantity,
+            revenue: c.totalRevenue,
+            contractId: c.id,
+          };
+          draft.salesHistory.push(rec);
+          if (draft.salesHistory.length > 5000) draft.salesHistory.shift();
         }
       }
     }
@@ -1100,6 +1290,88 @@ function processContractLifecycle(
         params: { count: newOnes.length },
       });
     }
+  }
+}
+
+function expireEffects(
+  set: (fn: (draft: GameStore) => void) => void,
+  get: () => GameStore,
+  now: Date,
+) {
+  const expired = dueExpiredEffects(get().activeEffects, now);
+  if (expired.length === 0) return;
+  const ids = new Set(expired.map((e) => e.id));
+  set((draft) => {
+    draft.activeEffects = draft.activeEffects.filter((e) => !ids.has(e.id));
+  });
+  for (const e of expired) {
+    get().showToast({
+      type: 'info',
+      title: 'event.toast.expired',
+      description: e.sourceTitle,
+      rawDescription: true,
+    });
+  }
+}
+
+function applyTemplateEffects(
+  set: (fn: (draft: GameStore) => void) => void,
+  get: () => GameStore,
+  template: { id: string; effects: EventEffect[]; choices?: { id: string; effects: EventEffect[] }[]; title: string; emoji: string },
+  choiceId: string | null,
+) {
+  const sev = calculateSeverityModifier(get());
+  const effects: EventEffect[] = choiceId
+    ? template.choices?.find((c) => c.id === choiceId)?.effects ?? []
+    : template.effects;
+  for (const eff of effects) {
+    if (eff.type === 'instant_cost') {
+      const amount = Math.round(eff.magnitude * sev);
+      set((draft) => {
+        draft.cash -= amount;
+      });
+      get().showToast({
+        type: 'warning',
+        title: 'event.toast.cost',
+        params: { amount },
+      });
+      continue;
+    }
+    if (eff.type === 'instant_revenue') {
+      const amount = Math.round(eff.magnitude);
+      set((draft) => {
+        draft.cash += amount;
+      });
+      get().showToast({
+        type: 'success',
+        title: 'event.toast.revenue',
+        params: { amount },
+      });
+      continue;
+    }
+    // duration effect
+    const target =
+      eff.target.type === 'supplier' && (eff.target.ids?.length ?? 0) === 0
+        ? { ...eff.target, ids: [randomSupplierId()] }
+        : expandTarget(eff.target);
+    const startDate = get().gameDate;
+    const endDate = new Date(startDate);
+    endDate.setDate(endDate.getDate() + eff.durationDays);
+    const newEffect: ActiveEffect = {
+      id: nanoid(8),
+      templateId: template.id,
+      type: eff.type,
+      target,
+      magnitude:
+        eff.type === 'price_increase' ? eff.magnitude * sev : eff.magnitude,
+      startDate: startDate.toISOString(),
+      endDate: endDate.toISOString(),
+      sourceTitle: template.title,
+      sourceEmoji: template.emoji,
+    };
+    set((draft) => {
+      draft.activeEffects.push(newEffect);
+    });
   }
 }
 
