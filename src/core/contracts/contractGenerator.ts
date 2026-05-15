@@ -31,8 +31,10 @@ export function generateRandomContract(currentTime: Date): SalesContract | null 
   );
   const totalRevenue = pricePerUnit * quantity;
 
+  // 4-7 days: enough that a player can buy from a distant supplier (lead 5-7 d)
+  // before the contract evaporates.
   const acceptDeadline = new Date(currentTime);
-  acceptDeadline.setDate(acceptDeadline.getDate() + 2 + Math.floor(Math.random() * 3));
+  acceptDeadline.setDate(acceptDeadline.getDate() + 4 + Math.floor(Math.random() * 4));
 
   const fulfillDays = 5 + Math.floor(Math.random() * 6);
   const penaltyForFailure = Math.round(totalRevenue * (0.3 + Math.random() * 0.3));

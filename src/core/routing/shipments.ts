@@ -37,6 +37,8 @@ export interface CreateShipmentParams {
   fromCityId?: string;
   /** Override toCityId */
   toCityId?: string;
+  /** Pre-transit processing time added to arrival (supplier lead time, customs etc.) */
+  processingDays?: number;
 }
 
 export function createShipment(params: CreateShipmentParams): Shipment {
@@ -52,9 +54,13 @@ export function createShipment(params: CreateShipmentParams): Shipment {
     destinationWarehouseId,
     fromCityId,
     toCityId,
+    processingDays = 0,
   } = params;
-  const duration = calculateShipmentDuration(route, mode);
-  const arrivalTime = new Date(currentGameTime.getTime() + duration * 60 * 60 * 1000);
+  const transitHours = calculateShipmentDuration(route, mode);
+  const processingHours = Math.max(0, processingDays) * 24;
+  const arrivalTime = new Date(
+    currentGameTime.getTime() + (transitHours + processingHours) * 60 * 60 * 1000,
+  );
   return {
     id: nanoid(8),
     fromCityId: fromCityId ?? route.fromCityId,

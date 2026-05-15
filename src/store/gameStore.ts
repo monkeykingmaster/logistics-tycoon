@@ -572,6 +572,7 @@ export const useGameStore = create<GameStore>()(
           destinationWarehouseId: destWh.id,
           fromCityId: supplier.cityId,
           toCityId: destWh.city,
+          processingDays: supplier.leadTimeDays,
         });
 
         const orderId = nanoid(8);

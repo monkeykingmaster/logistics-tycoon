@@ -26,6 +26,7 @@ function modesFor(aId: string, bId: string, aHasRail: boolean, bHasRail: boolean
 
 function generateRoutes(): Route[] {
   const routes: Route[] = [];
+  // Inter-city routes
   for (let i = 0; i < CITIES.length; i++) {
     for (let j = i + 1; j < CITIES.length; j++) {
       const a = CITIES[i]!;
@@ -39,6 +40,17 @@ function generateRoutes(): Route[] {
         availableModes: modesFor(a.id, b.id, a.hasRail, b.hasRail),
       });
     }
+  }
+  // Self-routes: 0 km, truck only. Lets in-city procurement work
+  // (e.g. sup-moscow → Moscow warehouse) without special-casing in the store.
+  for (const c of CITIES) {
+    routes.push({
+      id: `${c.id}-${c.id}`,
+      fromCityId: c.id,
+      toCityId: c.id,
+      distanceKm: 0,
+      availableModes: ['truck'],
+    });
   }
   return routes;
 }
