@@ -6,7 +6,8 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload() {
-    // Заглушка: загрузка ассетов будет добавлена в следующих промптах.
+    // Russia background for MapScene. Phaser rasterizes SVG at load time.
+    this.load.svg('russia-map', '/assets/map/russia.svg', { width: 1600, height: 700 });
   }
 
   create() {

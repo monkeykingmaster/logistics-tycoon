@@ -9,45 +9,11 @@ import { useGameStore } from '@/store/gameStore';
 import type { Shipment } from '@/core/types';
 
 const BG_COLOR = '#F5F0E5';
-const RUSSIA_FILL = 0xe8e4dc;
-const RUSSIA_STROKE = 0xd8cfb8;
 const ROUTE_COLOR = 0x404040;
 const ROUTE_ALPHA = 0.25;
 const ROUTE_HOVER_ALPHA = 0.85;
 const HUB_COLOR = 0xff8b3d;
 const CITY_COLOR = 0x2b4570;
-
-// Programmatic silhouette of Russia. Walks the perimeter: Baltic → arctic east
-// → far east → southern border → Caucasus → Baltic. Approximate but recognizable.
-const RUSSIA_OUTLINE: Array<[number, number]> = [
-  [54.7, 19.6],
-  [60.0, 28.0],
-  [69.0, 33.0],
-  [70.0, 50.0],
-  [73.0, 70.0],
-  [76.0, 90.0],
-  [77.0, 105.0],
-  [73.0, 130.0],
-  [70.0, 145.0],
-  [60.0, 165.0],
-  [55.0, 162.0],
-  [50.0, 156.0],
-  [44.0, 140.0],
-  [43.0, 132.0],
-  [47.0, 130.0],
-  [50.0, 118.0],
-  [50.0, 105.0],
-  [50.0, 85.0],
-  [52.0, 75.0],
-  [50.0, 62.0],
-  [47.0, 50.0],
-  [43.0, 47.0],
-  [44.0, 39.0],
-  [48.0, 38.0],
-  [50.0, 32.0],
-  [54.0, 26.0],
-  [55.0, 22.0],
-];
 
 interface RouteLineEntry {
   routeId: string;
@@ -142,19 +108,12 @@ export class MapScene extends Phaser.Scene {
   }
 
   private drawRussiaSilhouette() {
-    const g = this.add.graphics();
-    g.fillStyle(RUSSIA_FILL, 1);
-    g.lineStyle(2, RUSSIA_STROKE, 1);
-    g.beginPath();
-    RUSSIA_OUTLINE.forEach(([lat, lon], i) => {
-      const { x, y } = latLonToMap(lat, lon);
-      if (i === 0) g.moveTo(x, y);
-      else g.lineTo(x, y);
-    });
-    g.closePath();
-    g.fillPath();
-    g.strokePath();
-    this.mapLayer.add(g);
+    // SVG was preloaded in BootScene at 1600x700 (matches MAP_WIDTH/HEIGHT).
+    if (this.textures.exists('russia-map')) {
+      const img = this.add.image(MAP_WIDTH / 2, MAP_HEIGHT / 2, 'russia-map');
+      img.setAlpha(0.95);
+      this.mapLayer.add(img);
+    }
   }
 
   private drawRoutes() {
