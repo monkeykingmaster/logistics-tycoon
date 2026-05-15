@@ -2,8 +2,10 @@ export type ProductCategory = 'A' | 'B' | 'C';
 export type DemandClass = 'X' | 'Y' | 'Z';
 export type EventCategory = 'natural' | 'political' | 'operational';
 export type Severity = 1 | 2 | 3 | 4 | 5;
-export type GameSpeed = 0 | 1 | 3 | 5;
+export type GameSpeed = 'paused' | 'normal' | 'fast' | 'ultra';
+export type GameStatus = 'menu' | 'playing' | 'paused' | 'victory' | 'gameover';
 export type Screen = 'menu' | 'game' | 'teacher';
+export type ToastType = 'info' | 'success' | 'warning' | 'error';
 
 export interface City {
   id: string;
@@ -102,17 +104,53 @@ export interface Player {
   startedAt: Date;
 }
 
+export interface Toast {
+  id: string;
+  type: ToastType;
+  /** i18n key for the toast title */
+  title: string;
+  /** i18n key for the description, or a literal string */
+  description?: string;
+  /** interpolation parameters for both title and description */
+  params?: Record<string, string | number>;
+  /** if true, description is treated as a literal (not an i18n key) */
+  rawDescription?: boolean;
+}
+
+export interface CompanyAssets {
+  warehouseValue: number;
+  vehicleValue: number;
+  inventoryValue: number;
+  debts: number;
+}
+
+export type GameOverReason = 'bankruptcy' | 'timeUp';
+
+/**
+ * Single source of truth for the simulation. Phaser/React only read from this
+ * shape — never write game logic outside the store.
+ */
 export interface GameState {
-  player: Player;
   gameDate: Date;
-  isPaused: boolean;
+  startDate: Date;
+  cash: number;
   speed: GameSpeed;
-  warehouses: Warehouse[];
-  vehicles: Vehicle[];
-  employees: Employee[];
-  contracts: Contract[];
-  orders: Order[];
-  events: GameEvent[];
-  cities: City[];
-  products: Product[];
+  status: GameStatus;
+  daysInBankruptcy: number;
+  workersCount: number;
+  assets: CompanyAssets;
+  monthsCompleted: number;
+  gameOverReason: GameOverReason | null;
+}
+
+export interface SaveData {
+  version: number;
+  timestamp: number;
+  state: SerializedGameState;
+}
+
+/** GameState with Date converted to ISO strings for IndexedDB. */
+export interface SerializedGameState extends Omit<GameState, 'gameDate' | 'startDate'> {
+  gameDate: string;
+  startDate: string;
 }

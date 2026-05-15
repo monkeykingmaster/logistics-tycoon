@@ -1,13 +1,16 @@
 {
   "app": {
-    "title": "Logistics Tycoon",
-    "tagline": "Supply chain management simulator",
-    "version": "v0.1.0-alpha · 2026"
+    "title": "Trucks&Troubles",
+    "tagline": "Where every truck is an adventure",
+    "version": "v0.2.0-alpha · 2026"
   },
   "menu": {
     "newGame": "New Game",
     "continue": "Continue",
-    "teacherCabinet": "Teacher Cabinet"
+    "teacherCabinet": "Teacher Cabinet",
+    "confirmNewGameTitle": "Start a new game?",
+    "confirmNewGameMessage": "You already have a saved game. Starting over will erase your progress.",
+    "confirmNewGameAction": "Start over"
   },
   "common": {
     "back": "Back",
@@ -16,10 +19,65 @@
     "pause": "Pause",
     "play": "Play",
     "save": "Save",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "ok": "OK"
+  },
+  "hud": {
+    "month": "Month {{current}} of {{total}}",
+    "balance": "Balance",
+    "valuation": "Company value",
+    "target": "Target: {{amount}}",
+    "menu": "Menu"
+  },
+  "speed": {
+    "pause": "Pause",
+    "pauseShort": "II",
+    "normal": "Normal",
+    "normalShort": "×1",
+    "fast": "Fast",
+    "fastShort": "×3",
+    "ultra": "Ultra",
+    "ultraShort": "×5"
+  },
+  "pauseMenu": {
+    "title": "Paused",
+    "resume": "Resume",
+    "save": "Save",
+    "settings": "Settings",
+    "settingsTooltip": "Coming in a future version",
+    "exit": "Exit to menu",
+    "confirmExitTitle": "Exit to main menu?",
+    "confirmExitMessage": "Unsaved progress will be lost. Save the game first if needed.",
+    "confirmExitAction": "Exit"
+  },
+  "gameOver": {
+    "victoryTitle": "Congratulations!",
+    "victoryMessage": "You built a logistics empire worth {{value}}.",
+    "defeatTitle": "Company bankrupt",
+    "defeatMessage": "Balance stayed below {{threshold}} for more than {{days}} days.",
+    "stats": {
+      "monthsPlayed": "Months played",
+      "finalValuation": "Final valuation",
+      "finalCash": "Final cash",
+      "endDate": "End date"
+    },
+    "playAgain": "Play again",
+    "toMenu": "To main menu"
+  },
+  "toast": {
+    "dayStart": "Day {{day}}",
+    "expensesPaid": "Daily expenses: {{amount}}",
+    "saved": "Game saved",
+    "loaded": "Game loaded",
+    "loadFailed": "Failed to load save",
+    "saveFailed": "Failed to save game",
+    "newMonth": "Month {{month}} has begun",
+    "warningNegative": "Warning: balance is negative",
+    "bankruptcyDay": "Bankruptcy day: {{day}} of {{total}}"
   },
   "game": {
-    "placeholder": "Gameplay will appear here",
+    "office": "Moscow, head office",
+    "placeholderHint": "Your warehouse will appear here (Prompt 2)",
     "comingSoon": "Coming in future updates"
   },
   "teacher": {

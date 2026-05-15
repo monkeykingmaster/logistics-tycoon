@@ -1,13 +1,16 @@
 {
   "app": {
-    "title": "Logistics Tycoon",
-    "tagline": "Симулятор управления цепями поставок",
-    "version": "v0.1.0-alpha · 2026"
+    "title": "Trucks&Troubles",
+    "tagline": "Где каждая фура — приключение",
+    "version": "v0.2.0-alpha · 2026"
   },
   "menu": {
     "newGame": "Новая игра",
     "continue": "Продолжить",
-    "teacherCabinet": "Кабинет преподавателя"
+    "teacherCabinet": "Кабинет преподавателя",
+    "confirmNewGameTitle": "Начать новую игру?",
+    "confirmNewGameMessage": "У вас уже есть сохранённая игра. Если начать заново, прогресс будет утерян.",
+    "confirmNewGameAction": "Начать заново"
   },
   "common": {
     "back": "Назад",
@@ -16,10 +19,65 @@
     "pause": "Пауза",
     "play": "Играть",
     "save": "Сохранить",
-    "cancel": "Отмена"
+    "cancel": "Отмена",
+    "ok": "Ок"
+  },
+  "hud": {
+    "month": "Месяц {{current}} из {{total}}",
+    "balance": "Баланс",
+    "valuation": "Стоимость компании",
+    "target": "Цель: {{amount}}",
+    "menu": "Меню"
+  },
+  "speed": {
+    "pause": "Пауза",
+    "pauseShort": "II",
+    "normal": "Нормальная",
+    "normalShort": "×1",
+    "fast": "Ускоренная",
+    "fastShort": "×3",
+    "ultra": "Максимальная",
+    "ultraShort": "×5"
+  },
+  "pauseMenu": {
+    "title": "Пауза",
+    "resume": "Продолжить",
+    "save": "Сохранить",
+    "settings": "Настройки",
+    "settingsTooltip": "Будет в следующей версии",
+    "exit": "Выйти в меню",
+    "confirmExitTitle": "Выйти в главное меню?",
+    "confirmExitMessage": "Несохранённый прогресс будет потерян. Не забудьте сохранить игру.",
+    "confirmExitAction": "Выйти"
+  },
+  "gameOver": {
+    "victoryTitle": "Поздравляем!",
+    "victoryMessage": "Вы построили логистическую империю стоимостью {{value}}.",
+    "defeatTitle": "Компания обанкротилась",
+    "defeatMessage": "Баланс держался ниже {{threshold}} более {{days}} дней подряд.",
+    "stats": {
+      "monthsPlayed": "Прожито месяцев",
+      "finalValuation": "Итоговая стоимость",
+      "finalCash": "Остаток на счёте",
+      "endDate": "Дата окончания"
+    },
+    "playAgain": "Сыграть снова",
+    "toMenu": "В главное меню"
+  },
+  "toast": {
+    "dayStart": "День {{day}}",
+    "expensesPaid": "Расходы за день: {{amount}}",
+    "saved": "Игра сохранена",
+    "loaded": "Игра загружена",
+    "loadFailed": "Не удалось загрузить сохранение",
+    "saveFailed": "Не удалось сохранить игру",
+    "newMonth": "Начался {{month}} месяц",
+    "warningNegative": "Внимание: баланс отрицательный",
+    "bankruptcyDay": "День банкротства: {{day}} из {{total}}"
   },
   "game": {
-    "placeholder": "Здесь будет игровой процесс",
+    "office": "Москва, главный офис",
+    "placeholderHint": "Здесь будет ваш склад (Промпт 2)",
     "comingSoon": "Появится в следующих обновлениях"
   },
   "teacher": {

@@ -23,7 +23,7 @@ export class MenuScene extends Phaser.Scene {
 
     // Заголовок
     this.title = this.add
-      .text(width / 2, height * 0.32, 'LOGISTICS TYCOON', {
+      .text(width / 2, height * 0.32, 'TRUCKS&TROUBLES', {
         fontFamily: 'Manrope, system-ui, sans-serif',
         fontSize: this.titleFontSize(width),
         color: '#FF8B3D',
@@ -34,7 +34,7 @@ export class MenuScene extends Phaser.Scene {
 
     // Подпись внизу
     this.subtitle = this.add
-      .text(width / 2, height - 36, 'Симулятор управления цепями поставок', {
+      .text(width / 2, height - 36, 'Где каждая фура — приключение', {
         fontFamily: 'Manrope, system-ui, sans-serif',
         fontSize: '14px',
         color: '#2B4570',

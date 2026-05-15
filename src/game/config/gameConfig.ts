@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { BootScene } from '../scenes/BootScene';
 import { MenuScene } from '../scenes/MenuScene';
+import { GameScene } from '../scenes/GameScene';
 import { WarehouseScene } from '../scenes/WarehouseScene';
 import { MapScene } from '../scenes/MapScene';
 
@@ -19,6 +20,6 @@ export function createGameConfig(parent: HTMLElement): Phaser.Types.Core.GameCon
       antialias: true,
       pixelArt: false,
     },
-    scene: [BootScene, MenuScene, WarehouseScene, MapScene],
+    scene: [BootScene, MenuScene, GameScene, WarehouseScene, MapScene],
   };
 }
