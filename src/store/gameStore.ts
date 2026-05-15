@@ -3,12 +3,18 @@ import { subscribeWithSelector } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 import { nanoid } from 'nanoid';
 import type {
+  BuildModeTool,
   GameOverReason,
   GameSpeed,
   GameState,
   GameStatus,
+  PlacedObject,
+  Rotation,
   Screen,
   Toast,
+  Warehouse,
+  WarehouseObjectType,
+  WarehouseTileType,
 } from '@/core/types';
 import {
   BANKRUPTCY_DAYS_LIMIT,
@@ -20,6 +26,9 @@ import {
   STARTING_WORKERS,
   TOTAL_GAME_MONTHS,
 } from '@/data/balance';
+import { OBJECT_SPECS, ZONE_COSTS, ERASE_REFUND_RATIO } from '@/data/warehouseObjects';
+import { createStarterWarehouse } from '@/data/starterWarehouse';
+import { canPlaceObject } from '@/core/warehouse/grid';
 import { calculateDailyExpenses } from '@/core/economy/expenses';
 import { calculateCompanyValuation, isVictory } from '@/core/economy/valuation';
 import { gameClock } from '@/core/time/GameClock';
@@ -47,11 +56,26 @@ interface GameStore extends GameState {
 
   tick: () => void;
 
+  // Warehouse build mode
+  enterBuildMode: () => void;
+  exitBuildMode: () => void;
+  selectTool: (tool: BuildModeTool) => void;
+  placeObject: (
+    type: WarehouseObjectType,
+    position: { x: number; y: number },
+    rotation: Rotation,
+  ) => boolean;
+  removeObject: (objectId: string) => boolean;
+  paintTile: (x: number, y: number, tileType: WarehouseTileType) => boolean;
+  eraseTile: (x: number, y: number) => void;
+  adjustPallets: (delta: number) => void;
+
   showToast: (toast: Omit<Toast, 'id'> & { id?: string }) => void;
   dismissToast: (id: string) => void;
 }
 
 function freshGameState(): GameState {
+  const wh = createStarterWarehouse();
   return {
     gameDate: new Date(GAME_START_DATE.getTime()),
     startDate: new Date(GAME_START_DATE.getTime()),
@@ -63,7 +87,20 @@ function freshGameState(): GameState {
     assets: { ...STARTING_ASSETS },
     monthsCompleted: 0,
     gameOverReason: null,
+    warehouses: [wh],
+    activeWarehouseId: wh.id,
+    buildMode: {
+      isActive: false,
+      selectedTool: null,
+      previousSpeed: null,
+    },
   };
+}
+
+function findActiveWarehouse<T extends { warehouses: Warehouse[]; activeWarehouseId: string }>(
+  s: T,
+): Warehouse | undefined {
+  return s.warehouses.find((w) => w.id === s.activeWarehouseId);
 }
 
 export const useGameStore = create<GameStore>()(
@@ -133,6 +170,20 @@ export const useGameStore = create<GameStore>()(
             result.state.speed === 'paused' ? 'normal' : result.state.speed;
           s.toasts = [];
           s.hasSaveOnDisk = true;
+          // Graceful migration: ensure warehouses exist
+          if (!s.warehouses || s.warehouses.length === 0) {
+            const wh = createStarterWarehouse();
+            s.warehouses = [wh];
+            s.activeWarehouseId = wh.id;
+          }
+          if (!s.buildMode) {
+            s.buildMode = { isActive: false, selectedTool: null, previousSpeed: null };
+          } else {
+            // Never restore an active build mode
+            s.buildMode.isActive = false;
+            s.buildMode.selectedTool = null;
+            s.buildMode.previousSpeed = null;
+          }
         });
         gameClock.setSpeed('paused');
         get().showToast({ type: 'success', title: 'toast.loaded' });
@@ -156,6 +207,13 @@ export const useGameStore = create<GameStore>()(
             assets: state.assets,
             monthsCompleted: state.monthsCompleted,
             gameOverReason: state.gameOverReason,
+            warehouses: state.warehouses,
+            activeWarehouseId: state.activeWarehouseId,
+            buildMode: {
+              isActive: false,
+              selectedTool: null,
+              previousSpeed: null,
+            },
           };
           await saveToIDB(snapshot);
           set((s) => {
@@ -199,7 +257,6 @@ export const useGameStore = create<GameStore>()(
         const before = get();
         if (before.status !== 'playing') return;
 
-        // 1 game hour
         const nextDate = new Date(before.gameDate.getTime() + 60 * 60 * 1000);
         const crossedMidnight =
           nextDate.getDate() !== before.gameDate.getDate() ||
@@ -215,7 +272,6 @@ export const useGameStore = create<GameStore>()(
         const after = get();
         const breakdown = calculateDailyExpenses(after);
 
-        // Apply daily expenses
         set((s) => {
           s.cash -= breakdown.total;
           if (s.cash < BANKRUPTCY_THRESHOLD) {
@@ -225,7 +281,6 @@ export const useGameStore = create<GameStore>()(
           }
         });
 
-        const day = get().gameDate.getDate();
         const daysSinceStart = Math.floor(
           (get().gameDate.getTime() - get().startDate.getTime()) / (24 * 60 * 60 * 1000),
         );
@@ -236,21 +291,18 @@ export const useGameStore = create<GameStore>()(
           s.monthsCompleted = monthsDone;
         });
 
-        // Daily toast (info, lightweight)
         get().showToast({
           type: 'info',
           title: 'toast.dayStart',
           params: { day: dayOfRun },
         });
 
-        // Bankruptcy check
         if (get().daysInBankruptcy >= BANKRUPTCY_DAYS_LIMIT) {
           finalizeGameOver(set, 'gameover', 'bankruptcy');
           void saveSnapshot(get);
           return;
         }
 
-        // Month rollover / win condition
         if (monthsDone >= TOTAL_GAME_MONTHS) {
           const won = isVictory(get());
           finalizeGameOver(set, won ? 'victory' : 'gameover', won ? null : 'timeUp');
@@ -258,7 +310,6 @@ export const useGameStore = create<GameStore>()(
           return;
         }
 
-        // Bankruptcy warning toast (mid-stress)
         const ds = get().daysInBankruptcy;
         if (ds > 0 && ds < BANKRUPTCY_DAYS_LIMIT) {
           get().showToast({
@@ -268,11 +319,178 @@ export const useGameStore = create<GameStore>()(
           });
         }
 
-        // Auto-save at end of each day
-        if (day === 1 || day % 1 === 0) {
-          void saveSnapshot(get);
-        }
+        void saveSnapshot(get);
       },
+
+      // ----- Build mode actions -----
+
+      enterBuildMode: () => {
+        const s = get();
+        if (s.status !== 'playing' && s.status !== 'paused') return;
+        const prev = s.speed;
+        set((draft) => {
+          draft.buildMode.isActive = true;
+          draft.buildMode.previousSpeed = prev;
+          draft.buildMode.selectedTool = null;
+          if (prev !== 'paused') {
+            draft.speed = 'paused';
+            draft.status = 'paused';
+          }
+        });
+        gameClock.setSpeed('paused');
+      },
+
+      exitBuildMode: () => {
+        const prev = get().buildMode.previousSpeed;
+        set((draft) => {
+          draft.buildMode.isActive = false;
+          draft.buildMode.selectedTool = null;
+          draft.buildMode.previousSpeed = null;
+          if (prev && prev !== 'paused') {
+            draft.speed = prev;
+            draft.status = 'playing';
+          }
+        });
+        if (prev && prev !== 'paused') gameClock.setSpeed(prev);
+      },
+
+      selectTool: (tool) =>
+        set((s) => {
+          s.buildMode.selectedTool = tool;
+        }),
+
+      placeObject: (type, position, rotation) => {
+        const s = get();
+        const wh = findActiveWarehouse(s);
+        if (!wh) return false;
+        const spec = OBJECT_SPECS[type];
+        if (!canPlaceObject(wh, spec, position, rotation)) {
+          get().showToast({
+            type: 'error',
+            title: 'warehouse.toast.cantPlace',
+          });
+          return false;
+        }
+        if (s.cash < spec.cost) {
+          get().showToast({
+            type: 'error',
+            title: 'warehouse.toast.notEnoughCash',
+          });
+          return false;
+        }
+        const obj: PlacedObject = {
+          id: nanoid(8),
+          type,
+          position,
+          rotation,
+          storedPallets: 0,
+        };
+        set((draft) => {
+          const w = draft.warehouses.find((x) => x.id === draft.activeWarehouseId);
+          if (!w) return;
+          w.objects.push(obj);
+          draft.cash -= spec.cost;
+        });
+        get().showToast({
+          type: 'success',
+          title: 'warehouse.toast.placed',
+          params: { name: spec.name },
+        });
+        return true;
+      },
+
+      removeObject: (objectId) => {
+        const s = get();
+        const wh = findActiveWarehouse(s);
+        if (!wh) return false;
+        const obj = wh.objects.find((o) => o.id === objectId);
+        if (!obj) return false;
+        const spec = OBJECT_SPECS[obj.type];
+        const refund = Math.round(spec.cost * ERASE_REFUND_RATIO);
+        set((draft) => {
+          const w = draft.warehouses.find((x) => x.id === draft.activeWarehouseId);
+          if (!w) return;
+          w.objects = w.objects.filter((o) => o.id !== objectId);
+          draft.cash += refund;
+        });
+        get().showToast({
+          type: 'info',
+          title: 'warehouse.toast.removed',
+          params: { name: spec.name },
+        });
+        return true;
+      },
+
+      paintTile: (x, y, tileType) => {
+        const s = get();
+        const wh = findActiveWarehouse(s);
+        if (!wh) return false;
+        if (x < 0 || y < 0 || x >= wh.gridWidth || y >= wh.gridHeight) return false;
+        let cost = 0;
+        if (tileType === 'wall') cost = ZONE_COSTS.wall;
+        else if (tileType === 'zone-a' || tileType === 'zone-b' || tileType === 'zone-c')
+          cost = ZONE_COSTS[tileType];
+        if (s.cash < cost) {
+          get().showToast({
+            type: 'error',
+            title: 'warehouse.toast.notEnoughCash',
+          });
+          return false;
+        }
+        set((draft) => {
+          const w = draft.warehouses.find((x2) => x2.id === draft.activeWarehouseId);
+          if (!w) return;
+          const row = w.tiles[y];
+          if (!row) return;
+          row[x] = tileType;
+          draft.cash -= cost;
+        });
+        return true;
+      },
+
+      eraseTile: (x, y) =>
+        set((draft) => {
+          const w = draft.warehouses.find((x2) => x2.id === draft.activeWarehouseId);
+          if (!w) return;
+          const row = w.tiles[y];
+          if (!row) return;
+          if (x < 0 || y < 0 || x >= w.gridWidth || y >= w.gridHeight) return;
+          row[x] = 'empty';
+        }),
+
+      adjustPallets: (delta) =>
+        set((draft) => {
+          const w = draft.warehouses.find((x) => x.id === draft.activeWarehouseId);
+          if (!w) return;
+          const racks = w.objects.filter((o) => o.type === 'rack');
+          if (racks.length === 0) return;
+          if (delta > 0) {
+            // Fill into the first rack with free capacity, else overflow on the last rack
+            let remaining = delta;
+            for (const rack of racks) {
+              if (remaining <= 0) break;
+              const free = Math.max(0, OBJECT_SPECS.rack.capacity - rack.storedPallets);
+              const add = Math.min(free, remaining);
+              rack.storedPallets += add;
+              remaining -= add;
+            }
+            // If still remaining, dump on the last rack (overflow)
+            if (remaining > 0 && racks.length > 0) {
+              const last = racks[racks.length - 1];
+              if (last) last.storedPallets += remaining;
+            }
+          } else if (delta < 0) {
+            let remaining = -delta;
+            // Drain in reverse to keep distribution natural
+            for (let i = racks.length - 1; i >= 0 && remaining > 0; i--) {
+              const rack = racks[i];
+              if (!rack) continue;
+              const take = Math.min(rack.storedPallets, remaining);
+              rack.storedPallets -= take;
+              remaining -= take;
+            }
+          }
+        }),
 
       showToast: ({ id, type, title, description, params, rawDescription }) =>
         set((s) => {
@@ -288,8 +506,6 @@ export const useGameStore = create<GameStore>()(
     })),
   ),
 );
-
-// ----- helpers below the store factory -----
 
 function finalizeGameOver(
   set: (fn: (draft: GameStore) => void) => void,
@@ -312,10 +528,13 @@ async function saveSnapshot(get: () => GameStore) {
   }
 }
 
-// Wire clock to store
 gameClock.setOnTick(() => useGameStore.getState().tick());
 
-// Derived selectors (snapshot-safe)
+// Expose for dev tooling / debugging in browser console.
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  (window as unknown as { __store: typeof useGameStore }).__store = useGameStore;
+}
+
 export function selectValuation(state: GameState): number {
   return calculateCompanyValuation(state);
 }
@@ -329,4 +548,8 @@ export function selectCurrentMonth(state: GameState): number {
 export function selectDayOfRun(state: GameState): number {
   const ms = state.gameDate.getTime() - state.startDate.getTime();
   return Math.max(0, Math.floor(ms / (24 * 60 * 60 * 1000))) + 1;
+}
+
+export function selectActiveWarehouse(state: GameState): Warehouse | undefined {
+  return state.warehouses.find((w) => w.id === state.activeWarehouseId);
 }

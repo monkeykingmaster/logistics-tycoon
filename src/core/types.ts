@@ -27,13 +27,58 @@ export interface Product {
   demandVariability: DemandClass;
 }
 
+export type WarehouseTileType = 'empty' | 'wall' | 'zone-a' | 'zone-b' | 'zone-c';
+export type WarehouseObjectType = 'rack' | 'dock';
+export type Rotation = 0 | 90 | 180 | 270;
+
+export interface WarehouseObjectSpec {
+  type: WarehouseObjectType;
+  name: string;
+  size: { w: number; h: number };
+  cost: number;
+  /** pallets capacity (0 for non-storage objects) */
+  capacity: number;
+  /** main fill color used by the renderer */
+  color: string;
+  description: string;
+}
+
+export interface PlacedObject {
+  id: string;
+  type: WarehouseObjectType;
+  /** top-left tile in grid coords */
+  position: { x: number; y: number };
+  rotation: Rotation;
+  /** for rack: pallets currently stored */
+  storedPallets: number;
+}
+
 export interface Warehouse {
   id: string;
-  cityId: string;
-  capacity: number;
-  used: number;
+  name: string;
+  city: string;
+  gridWidth: number;
+  gridHeight: number;
+  /** tiles[y][x] background tile type */
+  tiles: WarehouseTileType[][];
+  objects: PlacedObject[];
   monthlyRent: number;
-  stock: Record<string, number>;
+}
+
+export type BuildModeTool =
+  | null
+  | WarehouseObjectType
+  | 'wall'
+  | 'zone-a'
+  | 'zone-b'
+  | 'zone-c'
+  | 'erase';
+
+export interface BuildModeState {
+  isActive: boolean;
+  selectedTool: BuildModeTool;
+  /** speed to restore when leaving build mode */
+  previousSpeed: GameSpeed | null;
 }
 
 export interface Vehicle {
@@ -141,6 +186,9 @@ export interface GameState {
   assets: CompanyAssets;
   monthsCompleted: number;
   gameOverReason: GameOverReason | null;
+  warehouses: Warehouse[];
+  activeWarehouseId: string;
+  buildMode: BuildModeState;
 }
 
 export interface SaveData {

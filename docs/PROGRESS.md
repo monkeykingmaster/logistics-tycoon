@@ -131,3 +131,84 @@
 
 - **Prompt 2 — 2026-05-15:** изометрический склад на Phaser, drag&drop стеллажи,
   визуализация загруженности.
+
+## Day 3 — 2026-05-15 — Prompt 2: Warehouse module
+
+### Что сделано
+
+- **Изометрическая сцена 20×15.** Тайл 64×32 px, 300 floor-ромбов
+  с тонкой обводкой #00000015. `gridToWorld` / `worldToGrid` в
+  `src/core/warehouse/grid.ts` — стандартные iso-формулы.
+- **Стартовый пресет** (`src/data/starterWarehouse.ts`): 5 стеллажей в
+  кластере (3,3), (3,6), (3,9), (5,3), (5,6) + 1 док 2×2 в (17,12).
+- **Камера.** Phaser bounds (−2000, −2000, 6000, 6000). WASD + стрелки,
+  `CAMERA_PAN_SPEED * dt` для плавности. Колесо мыши — zoom 0.5×–2.0×
+  через `Phaser.Math.Clamp`.
+- **Hover-подсветка** — жёлтый ромб (#FFF3A3) с alpha-yoyo твином 600 ms
+  на тайле под курсором.
+- **Ghost preview.** В build-mode при выборе rack/dock рисуется
+  футпринт-ромб (`drawFootprint`) зелёным `#52B788` если
+  `canPlaceObject && cash >= cost`, иначе красным `#E63946`, альфа 0.6.
+- **Z-order через depth.** Каждому placed object'у задаётся
+  `setDepth(gridX + gridY + spec.w + spec.h)` — ближние перекрывают дальние.
+- **Placement / remove.** Действия в сторе: `placeObject` (проверка границ +
+  коллизий + кэша), `removeObject` (refund 50%), `paintTile`, `eraseTile`,
+  `adjustPallets`. Toasts на каждое.
+- **enterBuildMode / exitBuildMode.** Сохраняет `previousSpeed`, ставит
+  паузу, при выходе восстанавливает. UI-сайдбар появляется условно
+  по `buildMode.isActive`.
+- **Capacity bar.** `getTotalCapacity`, `getOccupiedCapacity`, `getOverflow`,
+  `hasDock` в `src/core/warehouse/capacity.ts`. Цвет: green<60%, orange
+  60–85%, red >85%. Бейдж overflow с штрафом за день.
+- **Overflow penalty.** В `calculateDailyExpenses` добавлен
+  `getOverflow(wh) × PALLET_OVERFLOW_PENALTY_PER_DAY` (1000 ₽/день/паллет).
+- **Per-warehouse rent.** Старый фиксированный `DAILY_EXPENSES.warehouseRent`
+  заменён на сумму `wh.monthlyRent / DAYS_PER_MONTH` по всем складам.
+- **Persist + migration.** В сохранение добавлены `warehouses` и
+  `activeWarehouseId`. При загрузке отсутствующее поле подменяется
+  на `createStarterWarehouse()` (graceful migration), `buildMode`
+  всегда десериализуется в `isActive=false`.
+- **Debug controls.** Кнопки ±1 / ±20 паллет — только в `import.meta.env.DEV`.
+- **Хоткеи.** `B` — войти в build, `Esc` — выйти из build или открыть pause.
+  В build-mode заблокированы speed-хоткеи 1/2/3/Space.
+- **Window dev hook.** `window.__store = useGameStore` в DEV — для отладки.
+
+### Архитектурные решения
+
+- **Phaser-сцена — read-only.** `GameScene` подписывается на стор и
+  перестраивает себя при изменении активного склада или buildMode.
+  Все мутации (placement/remove/paint/erase) идут через store actions.
+- **Ghost — отдельный overlayLayer с depth=15000.** Чтобы не возиться с
+  `Graphics.tint` (которого нет), ghost полностью пересоздаётся каждый
+  кадр перемещения с цветом валидности.
+- **Footprint-only ghost.** Вместо рендера полного 3D-объекта в ghost'е
+  показывается только цветной ромб-футпринт. Чище визуально, дешевле.
+- **Subscribe selector + equalityFn.** GameScene слушает только нужные
+  срезы стора (`{ warehouses, activeId }` и `buildMode`), сравнивает
+  по reference — изменения в `cash`, `gameDate` и т.д. не вызывают
+  перерисовку сцены.
+
+### Сложности
+
+- **z-order при ghost через depth.** `setDepth` в Phaser работает только
+  внутри одной display list. Container используется как обёртка,
+  но дочерние Graphics не наследуют depth — поэтому `overlayLayer` тоже
+  получает свой `setDepth(10000)` чтобы перекрыть `objectLayer`.
+- **Iso-формулы для 2-тайловых объектов** (rack 1×2, dock 2×2). Top-deck
+  пришлось вручную вычислять с учётом не-квадратного футпринта.
+- **`Graphics.tint` не существует** — пришлось пересоздавать ghost при
+  смене цвета вместо обычного tint-перекраса.
+- **Phaser input через DOM-эвенты** Phaser не реагирует на ручные
+  `dispatchEvent(new PointerEvent('pointerdown'))`. Поэтому проверка
+  placement в headless preview сделана через прямые вызовы
+  `__store.placeObject(...)`.
+
+### Заметки на Промпт 3 (карта России и маршруты)
+
+- Понадобится отдельная Phaser-сцена `MapScene` или режим внутри `GameScene`
+  с переключением через store (`activeView: 'warehouse' | 'map'`).
+- Карта России — не изометрия, а плоская проекция. Текущие WASD-контролы
+  переиспользуются. Tile-grid не нужен — точки городов из `data/cities.ts`.
+- Vehicle-моделька как extending `PlacedObject`. Может быть worth завести
+  `interface Vehicle { id; type; cargo: PlacedObject[]; route: City[]; }`.
+- Сохранения — `warehouses` уже есть, добавится `vehicles` и `activeRoutes`.

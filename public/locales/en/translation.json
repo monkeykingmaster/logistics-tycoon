@@ -75,6 +75,47 @@
     "warningNegative": "Warning: balance is negative",
     "bankruptcyDay": "Bankruptcy day: {{day}} of {{total}}"
   },
+  "warehouse": {
+    "title": "Main warehouse",
+    "build": "🔨 Build",
+    "finish": "✕ Done",
+    "sidebar": {
+      "title": "Build",
+      "objectsHeader": "Objects",
+      "zonesHeader": "Zones & walls",
+      "eraseHeader": "Erase",
+      "erase": "Erase",
+      "exit": "Exit",
+      "hint": "ESC — exit • LMB — action • RMB — rotate (soon)",
+      "cost": "{{amount}}",
+      "zoneA": "Zone A (priority)",
+      "zoneB": "Zone B",
+      "zoneC": "Zone C",
+      "wall": "Wall"
+    },
+    "capacity": {
+      "label": "Warehouse",
+      "pallets": "{{used}} / {{total}} pallets",
+      "overflow": "+{{count}} overflow, −{{penalty}}",
+      "dockOk": "🚛 Dock: OK",
+      "dockMissing": "⚠️ No dock"
+    },
+    "debug": {
+      "title": "DEV: pallets",
+      "plus1": "+1",
+      "minus1": "−1",
+      "plus20": "+20",
+      "minus20": "−20"
+    },
+    "toast": {
+      "placed": "{{name}} placed",
+      "removed": "{{name}} removed",
+      "cantPlace": "Cannot build here",
+      "notEnoughCash": "Not enough cash",
+      "enterBuild": "Build mode",
+      "exitBuild": "Back to game"
+    }
+  },
   "game": {
     "office": "Moscow, head office",
     "placeholderHint": "Your warehouse will appear here (Prompt 2)",

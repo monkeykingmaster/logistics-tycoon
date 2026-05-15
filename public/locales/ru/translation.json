@@ -75,6 +75,47 @@
     "warningNegative": "Внимание: баланс отрицательный",
     "bankruptcyDay": "День банкротства: {{day}} из {{total}}"
   },
+  "warehouse": {
+    "title": "Главный склад",
+    "build": "🔨 Строить",
+    "finish": "✕ Завершить",
+    "sidebar": {
+      "title": "Строительство",
+      "objectsHeader": "Объекты",
+      "zonesHeader": "Зоны и стены",
+      "eraseHeader": "Удаление",
+      "erase": "Стереть",
+      "exit": "Выход",
+      "hint": "ESC — выход • ЛКМ — действие • ПКМ — поворот (скоро)",
+      "cost": "{{amount}}",
+      "zoneA": "Зона A (приоритет)",
+      "zoneB": "Зона B",
+      "zoneC": "Зона C",
+      "wall": "Стена"
+    },
+    "capacity": {
+      "label": "Склад",
+      "pallets": "{{used}} / {{total}} паллет",
+      "overflow": "+{{count}} переполнение, −{{penalty}}",
+      "dockOk": "🚛 Док: ОК",
+      "dockMissing": "⚠️ Док отсутствует"
+    },
+    "debug": {
+      "title": "DEV: паллеты",
+      "plus1": "+1",
+      "minus1": "−1",
+      "plus20": "+20",
+      "minus20": "−20"
+    },
+    "toast": {
+      "placed": "{{name}} размещён",
+      "removed": "{{name}} удалён",
+      "cantPlace": "Здесь нельзя строить",
+      "notEnoughCash": "Недостаточно средств",
+      "enterBuild": "Режим строительства",
+      "exitBuild": "Возврат к игре"
+    }
+  },
   "game": {
     "office": "Москва, главный офис",
     "placeholderHint": "Здесь будет ваш склад (Промпт 2)",
