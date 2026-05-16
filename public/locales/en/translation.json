@@ -45,6 +45,7 @@
     "save": "Save",
     "settings": "Settings",
     "settingsTooltip": "Coming in a future version",
+    "restartTutorial": "🎓 Restart tutorial",
     "exit": "Exit to menu",
     "confirmExitTitle": "Exit to main menu?",
     "confirmExitMessage": "Unsaved progress will be lost. Save the game first if needed.",

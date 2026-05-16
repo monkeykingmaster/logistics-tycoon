@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { toast } from 'sonner';
 import { Button } from '@/ui/components/button';
 import { Card } from '@/ui/components/card';
 import {
@@ -14,6 +15,8 @@ import {
 } from '@/ui/components/alert-dialog';
 import { useGameStore } from '@/store/gameStore';
 
+const BUILD_LABEL = 'v1.0.0 demo · сборка 2026-05-19 · Москва';
+
 export function MainMenu() {
   const { t } = useTranslation();
   const setScreen = useGameStore((s) => s.setScreen);
@@ -23,6 +26,7 @@ export function MainMenu() {
   const hasSaveOnDisk = useGameStore((s) => s.hasSaveOnDisk);
 
   const [confirmNewOpen, setConfirmNewOpen] = useState(false);
+  const logoClickCount = useRef(0);
 
   useEffect(() => {
     void refreshHasSave();
@@ -45,36 +49,54 @@ export function MainMenu() {
     await startNewGame();
   };
 
+  const handleVersionClick = () => {
+    logoClickCount.current += 1;
+    if (logoClickCount.current === 10) {
+      toast.success('🎉 Спасибо, что играете в Trucks&Troubles!');
+      logoClickCount.current = 0;
+    }
+  };
+
   return (
     <>
-      <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center px-6">
-        <Card className="pointer-events-auto w-full max-w-md border-brand-blue/10 bg-white/85 p-8 shadow-2xl backdrop-blur-md">
-          <div className="flex flex-col items-center gap-6">
-            <div className="text-center">
-              <h2 className="text-sm font-semibold uppercase tracking-widest text-brand-blue/80">
-                {t('app.title')}
-              </h2>
-              <p className="mt-1 text-xs italic text-brand-blue/60">{t('app.tagline')}</p>
-            </div>
+      <div className="pointer-events-none absolute inset-0 z-10 flex items-end justify-center px-6 pb-16">
+        <Card className="pointer-events-auto w-full max-w-md border-brand-blue/10 bg-white/90 p-7 shadow-2xl backdrop-blur-md transition-all">
+          <div className="flex flex-col items-stretch gap-3">
+            <Button
+              size="lg"
+              onClick={handleNewGame}
+              className="group h-14 text-base transition-transform duration-200 hover:scale-[1.03]"
+            >
+              <span className="mr-2 transition-transform group-hover:rotate-12">🎮</span>
+              {t('menu.newGame')}
+            </Button>
+            <Button
+              size="lg"
+              variant="outline"
+              disabled={!hasSaveOnDisk}
+              onClick={handleContinue}
+              className="h-14 text-base transition-transform duration-200 hover:scale-[1.02]"
+            >
+              <span className="mr-2">💾</span>
+              {t('menu.continue')}
+            </Button>
+            <Button
+              size="lg"
+              variant="secondary"
+              onClick={() => setScreen('teacher')}
+              className="h-14 text-base transition-transform duration-200 hover:scale-[1.02]"
+            >
+              <span className="mr-2">🎓</span>
+              {t('menu.teacherCabinet')}
+            </Button>
 
-            <div className="flex w-full flex-col gap-3">
-              <Button size="lg" onClick={handleNewGame}>
-                {t('menu.newGame')}
-              </Button>
-              <Button
-                size="lg"
-                variant="outline"
-                disabled={!hasSaveOnDisk}
-                onClick={handleContinue}
-              >
-                {t('menu.continue')}
-              </Button>
-              <Button size="lg" variant="secondary" onClick={() => setScreen('teacher')}>
-                {t('menu.teacherCabinet')}
-              </Button>
-            </div>
-
-            <p className="text-xs text-brand-blue/50">{t('app.version')}</p>
+            <button
+              type="button"
+              onClick={handleVersionClick}
+              className="mt-3 cursor-default select-none text-center text-[11px] uppercase tracking-wider text-brand-blue/50 transition hover:text-brand-blue/70"
+            >
+              {BUILD_LABEL}
+            </button>
           </div>
         </Card>
       </div>

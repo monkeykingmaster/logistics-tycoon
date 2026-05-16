@@ -386,6 +386,10 @@ export interface GameState {
   salesHistory: SalesRecord[];
   /** event template id awaiting player choice (game pauses while non-null) */
   pendingEventModal: string | null;
+  tutorial: {
+    isActive: boolean;
+    currentStep: number;
+  };
 }
 
 export interface SaveData {

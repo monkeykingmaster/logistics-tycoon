@@ -26,10 +26,22 @@ export function TopBarButtons({
 
   return (
     <div className="pointer-events-auto fixed left-4 top-20 z-20 flex flex-col gap-2">
-      <Button size="sm" variant="outline" onClick={onOpenProcurement} className="bg-white/90 shadow-md">
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={onOpenProcurement}
+        className="bg-white/90 shadow-md"
+        data-tutorial="procurement-btn"
+      >
         {t('topbar.procurement')}
       </Button>
-      <Button size="sm" variant="outline" onClick={onOpenContracts} className="relative bg-white/90 shadow-md">
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={onOpenContracts}
+        className="relative bg-white/90 shadow-md"
+        data-tutorial="contracts-btn"
+      >
         {t('topbar.contracts')}
         {availableContracts + acceptedContracts > 0 && (
           <Badge
@@ -40,10 +52,21 @@ export function TopBarButtons({
           </Badge>
         )}
       </Button>
-      <Button size="sm" variant="outline" onClick={onOpenInventory} className="bg-white/90 shadow-md">
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={onOpenInventory}
+        className="bg-white/90 shadow-md"
+      >
         {t('topbar.inventory')}
       </Button>
-      <Button size="sm" variant="outline" onClick={onOpenTools} className="bg-white/90 shadow-md">
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={onOpenTools}
+        className="bg-white/90 shadow-md"
+        data-tutorial="tools-btn"
+      >
         {t('topbar.tools')}
       </Button>
     </div>

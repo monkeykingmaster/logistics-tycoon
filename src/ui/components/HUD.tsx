@@ -3,6 +3,7 @@ import { Menu, TrendingUp, TrendingDown, Wallet } from 'lucide-react';
 import { useGameStore, selectValuation, selectCurrentMonth } from '@/store/gameStore';
 import { SpeedControls } from '@/ui/components/SpeedControls';
 import { Button } from '@/ui/components/button';
+import { AppLogo } from '@/ui/components/AppLogo';
 import { ActiveEffectsBadge } from '@/ui/events/ActiveEffectsBadge';
 import {
   formatGameDate,
@@ -28,14 +29,14 @@ export function HUD({ onMenuClick }: HUDProps) {
   const progressRatio = valuation / VICTORY_VALUATION;
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-0 z-30 flex justify-center p-3">
+    <div data-tutorial="hud" className="pointer-events-none fixed inset-x-0 top-0 z-30 flex justify-center p-3">
       <div className="pointer-events-auto flex w-full max-w-6xl items-center gap-3 rounded-2xl border border-brand-blue/10 bg-white/85 px-4 py-2.5 shadow-lg backdrop-blur-md">
         {/* Left: Logo + Menu */}
-        <div className="flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={onMenuClick} aria-label={t('hud.menu')}>
-            <Menu className="mr-1.5 h-4 w-4" />
-            <span className="text-sm font-bold tracking-tight text-brand-blue">T&amp;T</span>
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="sm" onClick={onMenuClick} aria-label={t('hud.menu')} className="pr-1">
+            <Menu className="h-4 w-4" />
           </Button>
+          <AppLogo size="sm" showText={false} />
         </div>
 
         <div className="h-8 w-px bg-brand-blue/10" />

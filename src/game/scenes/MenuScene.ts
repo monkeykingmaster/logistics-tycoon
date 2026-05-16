@@ -1,94 +1,109 @@
 import Phaser from 'phaser';
 
-interface FloatingIcon {
-  obj: Phaser.GameObjects.Text;
-  baseY: number;
-  speed: number;
-  phase: number;
+const ICON_GLYPHS = ['🚚', '📦', '🏭', '🗺️', '📊', '⚡', '🛣️', '⛽'];
+
+interface LayerConfig {
+  size: number;
+  alpha: number;
+  count: number;
+  durationFactor: number;
 }
 
+const LAYERS: LayerConfig[] = [
+  { size: 24, alpha: 0.15, count: 14, durationFactor: 10 },
+  { size: 36, alpha: 0.25, count: 10, durationFactor: 6 },
+  { size: 56, alpha: 0.4, count: 6, durationFactor: 3 },
+];
+
 export class MenuScene extends Phaser.Scene {
-  private title!: Phaser.GameObjects.Text;
-  private subtitle!: Phaser.GameObjects.Text;
-  private icons: FloatingIcon[] = [];
+  private logo?: Phaser.GameObjects.Image;
+  private tagline?: Phaser.GameObjects.Text;
 
   constructor() {
     super('MenuScene');
   }
 
+  preload() {
+    this.load.image('logo', '/assets/ui/logo.png');
+  }
+
   create() {
     const { width, height } = this.scale;
 
-    this.cameras.main.setBackgroundColor('#FAF4E8');
+    // Gradient background cream → soft orange
+    const bg = this.add.graphics();
+    bg.fillGradientStyle(0xfaf4e8, 0xfaf4e8, 0xffe5cc, 0xffd6b3, 1);
+    bg.fillRect(0, 0, width, height);
+    bg.setDepth(-100);
 
-    // Заголовок
-    this.title = this.add
-      .text(width / 2, height * 0.32, 'TRUCKS&TROUBLES', {
-        fontFamily: 'Manrope, system-ui, sans-serif',
-        fontSize: this.titleFontSize(width),
-        color: '#FF8B3D',
-        fontStyle: '800',
-      })
-      .setOrigin(0.5)
-      .setShadow(0, 6, 'rgba(43, 69, 112, 0.18)', 12, false, true);
+    // Parallax icon layers
+    for (const layer of LAYERS) {
+      for (let i = 0; i < layer.count; i++) {
+        const glyph = ICON_GLYPHS[Phaser.Math.Between(0, ICON_GLYPHS.length - 1)] ?? '📦';
+        const x = Phaser.Math.Between(0, width);
+        const y = Phaser.Math.Between(0, height);
+        const txt = this.add.text(x, y, glyph, { fontSize: `${layer.size}px` });
+        txt.setAlpha(layer.alpha);
+        txt.setDepth(-50);
+        this.tweens.add({
+          targets: txt,
+          x: x + Phaser.Math.Between(-100, 100),
+          y: y + Phaser.Math.Between(-50, 50),
+          duration: Phaser.Math.Between(8000, 15000) * (LAYERS[0]?.durationFactor ?? 1) / layer.durationFactor,
+          ease: 'Sine.easeInOut',
+          yoyo: true,
+          repeat: -1,
+        });
+      }
+    }
 
-    // Подпись внизу
-    this.subtitle = this.add
-      .text(width / 2, height - 36, 'Где каждая фура — приключение', {
-        fontFamily: 'Manrope, system-ui, sans-serif',
-        fontSize: '14px',
+    // Logo
+    if (this.textures.exists('logo')) {
+      const logo = this.add.image(width / 2, height * 0.32, 'logo');
+      const targetWidth = Math.min(width * 0.4, 360);
+      const ratio = logo.height / logo.width;
+      logo.setDisplaySize(targetWidth, targetWidth * ratio);
+      logo.setAlpha(0);
+      logo.setScale(logo.scale * 0.9);
+      this.tweens.add({
+        targets: logo,
+        alpha: 1,
+        scaleX: logo.scaleX / 0.9,
+        scaleY: logo.scaleY / 0.9,
+        duration: 1200,
+        ease: 'Back.easeOut',
+      });
+      this.tweens.add({
+        targets: logo,
+        y: logo.y - 8,
+        duration: 3000,
+        ease: 'Sine.easeInOut',
+        yoyo: true,
+        repeat: -1,
+        delay: 1200,
+      });
+      this.logo = logo;
+    }
+
+    // Tagline
+    const tagline = this.add
+      .text(width / 2, height * 0.54, 'Где каждая фура — приключение', {
+        fontFamily: 'Manrope, sans-serif',
+        fontSize: '20px',
         color: '#2B4570',
+        fontStyle: 'italic',
       })
       .setOrigin(0.5)
-      .setAlpha(0.7);
-
-    this.spawnFloatingIcons();
+      .setAlpha(0);
+    this.tweens.add({ targets: tagline, alpha: 0.85, duration: 1500, delay: 600 });
+    this.tagline = tagline;
 
     this.scale.on('resize', this.handleResize, this);
   }
 
-  override update(_time: number, delta: number) {
-    const t = this.time.now / 1000;
-    for (const icon of this.icons) {
-      icon.obj.y = icon.baseY + Math.sin(t * icon.speed + icon.phase) * 16;
-      icon.obj.x += (delta / 1000) * 10;
-      if (icon.obj.x > this.scale.width + 40) {
-        icon.obj.x = -40;
-        icon.baseY = Phaser.Math.Between(80, this.scale.height - 120);
-      }
-    }
-  }
-
-  private titleFontSize(width: number): string {
-    const size = Phaser.Math.Clamp(Math.floor(width / 12), 48, 110);
-    return `${size}px`;
-  }
-
-  private spawnFloatingIcons() {
-    const glyphs = ['🚚', '📦', '🏭', '🛣️', '⚓', '✈️'];
-    for (let i = 0; i < 14; i++) {
-      const glyph = glyphs[i % glyphs.length] ?? '📦';
-      const x = Phaser.Math.Between(0, this.scale.width);
-      const y = Phaser.Math.Between(80, this.scale.height - 120);
-      const obj = this.add
-        .text(x, y, glyph, {
-          fontSize: `${Phaser.Math.Between(28, 56)}px`,
-        })
-        .setAlpha(0.18)
-        .setOrigin(0.5);
-      this.icons.push({
-        obj,
-        baseY: y,
-        speed: Phaser.Math.FloatBetween(0.4, 1.2),
-        phase: Phaser.Math.FloatBetween(0, Math.PI * 2),
-      });
-    }
-  }
-
   private handleResize(gameSize: Phaser.Structs.Size) {
     const { width, height } = gameSize;
-    this.title.setPosition(width / 2, height * 0.32);
-    this.title.setFontSize(this.titleFontSize(width));
-    this.subtitle.setPosition(width / 2, height - 36);
+    if (this.logo) this.logo.setPosition(width / 2, height * 0.32);
+    if (this.tagline) this.tagline.setPosition(width / 2, height * 0.54);
   }
 }

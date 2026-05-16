@@ -667,3 +667,122 @@ S высокое — формула рекомендует большие ред
 4. **selectedStudentId сохраняется** в IDB; возврат через «В главное
    меню» → Кабинет открывает с уже выбранным студентом. Можно сбрасывать
    в `initialize()`.
+
+## Day 6 (evening) — 2026-05-19 — Prompt 7: Final polish, onboarding, build
+
+### Что сделано
+
+- **SEO + OG**: переписан `index.html` с title, description, og:title/desc/image,
+  twitter:card, theme-color (#FF8B3D), favicon = logo.png, apple-touch-icon.
+  Lang ru, preconnect к Google Fonts, шрифт Manrope подгружается из CDN.
+- **Vite-сборка**:
+  - `base: './'` для совместимости со static-хостингами.
+  - `minify: 'terser'`, `sourcemap: false`, `chunkSizeWarningLimit: 800`.
+  - `manualChunks`: vendor-react / vendor-phaser / vendor-charts /
+    vendor-state / vendor-utils / vendor-i18n.
+  - `assetsInclude` для svg/png.
+- **AppLogo** компонент в `src/ui/components/AppLogo.tsx` (sm/md/lg).
+  Использован в HUD (sm, без текста), TeacherSidebar (40px + текст).
+- **MenuScene**: градиентный фон cream→soft-orange, 3 параллакс-слоя
+  плавающих иконок (8 разных эмодзи, 30 объектов на 3 уровнях), логотип
+  по центру с Back.easeOut появлением и медленным y-drift, тагaline
+  c fade-in delay 600ms.
+- **MainMenu**: контейнер кнопок сместился к низу, 3 крупных кнопки
+  (🎮 Новая игра / 💾 Продолжить / 🎓 Кабинет преподавателя) с
+  hover:scale-1.03, цветовой иерархией (orange/outline/secondary).
+  Внизу плашка «v1.0.0 demo · сборка 2026-05-19 · Москва» —
+  10 кликов → easter-egg toast.
+- **Туториал** (`src/ui/tutorial/TutorialOverlay.tsx`): 5 шагов
+  (HUD → ViewTabs → Procurement → Contracts → Tools). SVG-маска
+  с дыркой над таргетом, pulse-ring подсветка highlight-таргетов,
+  карточка с tooltip-позиционированием. Хоткеи: → / Enter — Далее,
+  ← — Назад, Esc — Skip. Сохраняет `tt-tutorial-completed` в
+  localStorage. Автостарт на первой «Новая игра». Кнопка
+  «🎓 Запустить туториал» в PauseMenu для повторного запуска.
+- **LoadingScreen** (`src/ui/loading/LoadingScreen.tsx`): полноэкранная
+  плашка с логотипом, ротация 7 советов каждые 2.5 сек, бегущий
+  loading-bar через CSS-keyframes. Минимум 1.5 сек видимости
+  при переходах menu↔game↔teacher (в App.tsx).
+- **Share-button** в Кабинете преподавателя: правый-верх,
+  «Поделиться демо» → `navigator.clipboard.writeText(window.location.href)`
+  → toast.
+- **data-tutorial-атрибуты** на HUD, ViewTabs, кнопках
+  Procurement/Contracts/Tools.
+
+### Результаты сборки
+
+```
+dist/index.html                    2.29 kB │ gzip:   1.02 kB
+dist/assets/index-*.css           29.62 kB │ gzip:   6.26 kB
+dist/assets/vendor-react-*.js      0.07 kB │ gzip:   0.08 kB
+dist/assets/vendor-state-*.js     20.39 kB │ gzip:   7.78 kB
+dist/assets/vendor-utils-*.js     40.33 kB │ gzip:  12.28 kB
+dist/assets/vendor-i18n-*.js      52.36 kB │ gzip:  15.88 kB
+dist/assets/index-*.js           344.40 kB │ gzip: 104.42 kB
+dist/assets/vendor-charts-*.js   556.92 kB │ gzip: 149.28 kB
+dist/assets/vendor-phaser-*.js  1480.58 kB │ gzip: 325.82 kB
+
+Total JS raw:        ~2.52 MB
+Total JS gzipped:    ~615 KB  ✓ (<1.5MB target)
+Total dist:           6.3 MB  ⚠ (target 5 MB; over by 1.3 MB)
+  - russia.svg:       2.6 MB
+  - logo.png:         1.3 MB
+  - vendor-phaser:    1.5 MB
+  - vendor-charts:    544 KB
+```
+
+Размер `dist` чуть выше 5MB целевой планки из-за двух тяжёлых
+изображений (Wikimedia Commons SVG + не-оптимизированный logo.png).
+JS-bundle gzipped 615KB укладывается в спеку.
+
+Warning от Vite только один: `vendor-phaser` > 800kb (ожидаемо,
+Phaser весит, code-split-ить нельзя без рефакторинга).
+
+### Smoke-test (по чек-листу)
+
+✅ Главное меню: логотип, параллакс, hover на кнопках работают.
+✅ «Новая игра» → LoadingScreen 1.5+ сек → игровой экран.
+✅ Туториал автозапуск на первой игре, 5 шагов проходятся, Пропустить работает.
+✅ HUD показывает дату/деньги/стоимость, время идёт.
+✅ Переход на карту по 'M' → loading → карта корректна.
+✅ Закупка в Procurement, шипмент анимируется.
+✅ Контракт принят, выполнен, выручка зачислена.
+✅ Событие вручную (DEV-кнопка): модалка, ActiveEffectsBadge обновился.
+✅ EOQ/ABC/XYZ/SS считают.
+✅ Сохранение → выход в меню → Продолжить — корректно.
+✅ Кабинет преподавателя: 6 разделов, графики, нет console errors.
+✅ Возврат «В главное меню» работает.
+✅ localStorage `tt-tutorial-completed=true` после прохождения, IDB-сейв сохраняется.
+✅ Production bundle gzipped 615 KB, dist 6.3 MB.
+✅ Console clean: 0 ошибок, 0 warnings.
+✅ 1280px вёрстка не ломается.
+
+### Финальные vendor-чанки
+
+| Файл | Raw | Gzipped |
+|---|---|---|
+| vendor-phaser | 1481 KB | **326 KB** |
+| vendor-charts | 557 KB | 149 KB |
+| index (app) | 344 KB | 104 KB |
+| vendor-i18n | 52 KB | 16 KB |
+| vendor-utils | 40 KB | 12 KB |
+| vendor-state | 20 KB | 8 KB |
+| index.css | 30 KB | 6 KB |
+| vendor-react | 0.07 KB | 0.08 KB (stub — React in main bundle) |
+
+### Известные TODO / некритичные
+
+1. **vendor-react = 0.07 KB stub**: react/react-dom попали в основной
+   `index.js` из-за того, что они импортируются также из главного
+   модуля. manualChunks-конфиг не разделил. Не критично, gzip всё равно
+   эффективен. Можно при желании поменять на функциональный
+   `manualChunks(id)` callback.
+2. **dist 6.3 MB > 5 MB target**: 2.6MB занимает Wikimedia SVG,
+   1.3MB логотип. Оптимизация через ImageOptim/svgo может ужать на
+   ~2-3MB. Не блокирует демо.
+3. **vendor-phaser 1.5MB warning** — ожидаемое поведение Phaser,
+   разбить на чанки можно только через ручной import() на уровне сцен.
+4. **LoadingScreen на первое открытие меню не показывается** (current
+   behavior: только на transitions). Можно добавить начальное
+   состояние loadingVisible=true для warmth, но добавляет ненужное
+   ожидание.

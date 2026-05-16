@@ -36,7 +36,17 @@ export function TeacherSidebar() {
   return (
     <aside className="flex h-screen w-64 flex-shrink-0 flex-col bg-brand-blue text-white">
       <header className="border-b border-white/10 px-5 py-5">
-        <div className="text-xs uppercase tracking-wider text-white/50">
+        <div className="flex items-center gap-2">
+          <img
+            src="/assets/ui/logo.png"
+            alt="Trucks&Troubles"
+            width={40}
+            height={40}
+            className="object-contain"
+          />
+          <span className="font-bold text-white">Trucks&amp;Troubles</span>
+        </div>
+        <div className="mt-3 text-xs uppercase tracking-wider text-white/50">
           {t('teacher.sidebar.role')}
         </div>
         <div className="mt-1 text-base font-semibold">Кудряшов А.В.</div>

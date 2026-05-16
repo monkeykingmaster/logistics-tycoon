@@ -18,7 +18,7 @@ export function ViewTabs() {
   );
 
   return (
-    <div className="pointer-events-auto fixed left-1/2 top-20 z-20 -translate-x-1/2">
+    <div data-tutorial="view-tabs" className="pointer-events-auto fixed left-1/2 top-20 z-20 -translate-x-1/2">
       <div className="flex items-center gap-2 rounded-2xl border border-brand-blue/10 bg-white/85 p-1.5 shadow-md backdrop-blur-md">
         {TABS.map(({ key, labelKey }) => {
           const isActive = view === key;

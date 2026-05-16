@@ -153,6 +153,13 @@ interface GameStore extends GameState {
   /** DEV: instantly fill salesHistory with synthetic data for ABC/XYZ demo. */
   injectDemoSales: () => void;
 
+  // Tutorial
+  startTutorial: () => void;
+  nextTutorialStep: () => void;
+  prevTutorialStep: () => void;
+  skipTutorial: () => void;
+  finishTutorial: () => void;
+
   // Warehouse build mode
   enterBuildMode: () => void;
   exitBuildMode: () => void;
@@ -213,8 +220,11 @@ function freshGameState(): GameState {
     },
     salesHistory: [],
     pendingEventModal: null,
+    tutorial: { isActive: false, currentStep: 0 },
   };
 }
+
+const TUTORIAL_COMPLETED_KEY = 'tt-tutorial-completed';
 
 function findActiveWarehouse<T extends { warehouses: Warehouse[]; activeWarehouseId: string }>(
   s: T,
@@ -264,14 +274,24 @@ export const useGameStore = create<GameStore>()(
 
       startNewGame: async () => {
         await deleteFromIDB();
+        const tutorialDone =
+          typeof window !== 'undefined' &&
+          window.localStorage.getItem(TUTORIAL_COMPLETED_KEY) === 'true';
         set((s) => {
           Object.assign(s, freshGameState());
           s.currentScreen = 'game';
           s.toasts = [];
           s.pauseResumeSpeed = 'normal';
           s.hasSaveOnDisk = false;
+          if (!tutorialDone) {
+            s.tutorial.isActive = true;
+            s.tutorial.currentStep = 0;
+            // Pause game while tutorial overlays the UI
+            s.speed = 'paused';
+            s.status = 'paused';
+          }
         });
-        gameClock.setSpeed('normal');
+        gameClock.setSpeed(get().speed);
       },
 
       loadGame: async () => {
@@ -330,6 +350,11 @@ export const useGameStore = create<GameStore>()(
             };
           }
           if (s.pendingEventModal === undefined) s.pendingEventModal = null;
+          if (!s.tutorial) s.tutorial = { isActive: false, currentStep: 0 };
+          else {
+            // Never restore active tutorial across loads
+            s.tutorial.isActive = false;
+          }
         });
         gameClock.setSpeed('paused');
         get().showToast({ type: 'success', title: 'toast.loaded' });
@@ -371,6 +396,7 @@ export const useGameStore = create<GameStore>()(
             eventScheduler: state.eventScheduler,
             salesHistory: state.salesHistory,
             pendingEventModal: state.pendingEventModal,
+            tutorial: { isActive: false, currentStep: 0 },
           };
           await saveToIDB(snapshot);
           set((s) => {
@@ -1113,6 +1139,44 @@ export const useGameStore = create<GameStore>()(
         const demo = buildDemoSalesHistory(now);
         set((draft) => {
           draft.salesHistory = demo as unknown as SalesRecord[];
+        });
+      },
+
+      // ----- Tutorial -----
+
+      startTutorial: () => {
+        if (typeof window !== 'undefined') {
+          window.localStorage.removeItem(TUTORIAL_COMPLETED_KEY);
+        }
+        set((s) => {
+          s.tutorial.isActive = true;
+          s.tutorial.currentStep = 0;
+        });
+      },
+      nextTutorialStep: () =>
+        set((s) => {
+          s.tutorial.currentStep += 1;
+        }),
+      prevTutorialStep: () =>
+        set((s) => {
+          s.tutorial.currentStep = Math.max(0, s.tutorial.currentStep - 1);
+        }),
+      skipTutorial: () => {
+        if (typeof window !== 'undefined') {
+          window.localStorage.setItem(TUTORIAL_COMPLETED_KEY, 'true');
+        }
+        set((s) => {
+          s.tutorial.isActive = false;
+          s.tutorial.currentStep = 0;
+        });
+      },
+      finishTutorial: () => {
+        if (typeof window !== 'undefined') {
+          window.localStorage.setItem(TUTORIAL_COMPLETED_KEY, 'true');
+        }
+        set((s) => {
+          s.tutorial.isActive = false;
+          s.tutorial.currentStep = 0;
         });
       },
 

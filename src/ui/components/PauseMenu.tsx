@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Play, Save, Settings, DoorOpen } from 'lucide-react';
+import { Play, Save, Settings, DoorOpen, GraduationCap } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
@@ -34,6 +34,7 @@ export function PauseMenu({ open, onOpenChange }: PauseMenuProps) {
   const resumeGame = useGameStore((s) => s.resumeGame);
   const returnToMenu = useGameStore((s) => s.returnToMenu);
   const isSaving = useGameStore((s) => s.isSaving);
+  const startTutorial = useGameStore((s) => s.startTutorial);
 
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
 
@@ -94,6 +95,18 @@ export function PauseMenu({ open, onOpenChange }: PauseMenuProps) {
                 <TooltipContent>{t('pauseMenu.settingsTooltip')}</TooltipContent>
               </Tooltip>
             </TooltipProvider>
+            <Button
+              onClick={() => {
+                onOpenChange(false);
+                startTutorial();
+              }}
+              variant="outline"
+              size="lg"
+              className="justify-start"
+            >
+              <GraduationCap className="mr-2 h-4 w-4" />
+              {t('pauseMenu.restartTutorial')}
+            </Button>
             <Button
               onClick={() => setConfirmExitOpen(true)}
               variant="destructive"

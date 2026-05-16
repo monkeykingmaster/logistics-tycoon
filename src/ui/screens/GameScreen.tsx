@@ -15,6 +15,7 @@ import { ContractsPanel } from '@/ui/contracts/ContractsPanel';
 import { InventoryPanel } from '@/ui/inventory/InventoryPanel';
 import { ToolsPanel } from '@/ui/tools/ToolsPanel';
 import { EventModal } from '@/ui/events/EventModal';
+import { TutorialOverlay } from '@/ui/tutorial/TutorialOverlay';
 import { Button } from '@/ui/components/button';
 import { useGameStore } from '@/store/gameStore';
 import { gameClock } from '@/core/time/GameClock';
@@ -161,6 +162,7 @@ export function GameScreen() {
       <EventModal />
       <PauseMenu open={pauseOpen} onOpenChange={setPauseOpen} />
       <GameOverModal />
+      <TutorialOverlay />
     </div>
   );
 }
