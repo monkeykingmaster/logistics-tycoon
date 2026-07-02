@@ -7,6 +7,7 @@ import type {
   ActiveView,
   BuildModeTool,
   CargoItem,
+  EmployeeRole,
   EventEffect,
   GameOverReason,
   GameSpeed,
@@ -25,6 +26,31 @@ import type {
   WarehouseObjectType,
   WarehouseTileType,
 } from '@/core/types';
+import { ROLE_DEFINITIONS, createEmployee, createStarterEmployees } from '@/data/employees';
+import { countByRole, getFreeDriverCount } from '@/core/employees/employees';
+import { VEHICLE_CLASSES, createStarterVehicles, createVehicle } from '@/data/vehicles';
+import { WAREHOUSE_PRESETS, createWarehouse, type WarehousePreset } from '@/data/warehousePresets';
+import {
+  REP_START,
+  cancelOfferedDelta,
+  clampReputation,
+  failDelta,
+  fulfillDelta,
+  pruneHistory,
+} from '@/core/reputation/reputation';
+import {
+  calculateSafetyStock,
+  computeBelowSSAlerts,
+  estimateDailyDemandStdDev,
+} from '@/core/economy/safetyStock';
+import { getQuestDef } from '@/data/quests';
+import {
+  breakdownChance,
+  breakdownCost,
+  pickFreeVehicle,
+  rollBreakdownDelayHours,
+  rollWear,
+} from '@/core/fleet/fleet';
 import { findRoute, findRouteById } from '@/data/routes';
 import {
   calculateShipmentCost,
@@ -82,6 +108,17 @@ import { OBJECT_SPECS, ZONE_COSTS, ERASE_REFUND_RATIO } from '@/data/warehouseOb
 import { createStarterWarehouse } from '@/data/starterWarehouse';
 import { canPlaceObject } from '@/core/warehouse/grid';
 import { calculateDailyExpenses } from '@/core/economy/expenses';
+import { getZoneShippingDiscount } from '@/core/warehouse/capacity';
+import {
+  getMaxActiveContracts,
+  getUnlockedSupplierIds,
+  TIER0_SUPPLIER_IDS,
+} from '@/core/unlocks/unlocks';
+import { SUPPLIERS } from '@/data/suppliers';
+
+const SUPPLIERS_FOR_TIER0 = SUPPLIERS.filter((s) =>
+  (TIER0_SUPPLIER_IDS as readonly string[]).includes(s.id),
+);
 import { calculateCompanyValuation, isVictory } from '@/core/economy/valuation';
 import { gameClock } from '@/core/time/GameClock';
 import { saveToIDB, loadFromIDB, deleteFromIDB, hasSave } from '@/store/persistStore';
@@ -153,6 +190,28 @@ interface GameStore extends GameState {
   /** DEV: instantly fill salesHistory with synthetic data for ABC/XYZ demo. */
   injectDemoSales: () => void;
 
+  // HR
+  hireEmployee: (role: EmployeeRole) => { ok: boolean; reason?: string };
+  fireEmployee: (employeeId: string) => boolean;
+
+  // Fleet
+  purchaseVehicle: (
+    type: TransportModeType,
+    homeWarehouseId?: string,
+  ) => { ok: boolean; reason?: string };
+  sellVehicle: (vehicleId: string) => { ok: boolean; reason?: string };
+  repairVehicle: (vehicleId: string) => { ok: boolean; reason?: string };
+
+  // Warehouses
+  openWarehouse: (cityId: string, preset: WarehousePreset) => { ok: boolean; reason?: string };
+  setActiveWarehouse: (warehouseId: string) => void;
+
+  // Quests
+  claimQuest: (questId: string) => { ok: boolean; reason?: string };
+
+  // Academic tools
+  markToolUsed: (tool: 'eoq' | 'abcxyz' | 'ss') => void;
+
   // Tutorial
   startTutorial: () => void;
   nextTutorialStep: () => void;
@@ -177,15 +236,55 @@ interface GameStore extends GameState {
   dismissToast: (id: string) => void;
 }
 
+interface BreakdownRoll {
+  /** Whether the breakdown happened on this trip. */
+  occurred: boolean;
+  /** Extra hours to add to arrivalTime. */
+  delayHours: number;
+  /** Cost to charge for emergency repair. */
+  cost: number;
+}
+
+function rollBreakdownFor(vehicle: { conditionPct: number; purchasePrice: number }): BreakdownRoll {
+  const p = breakdownChance(vehicle.conditionPct);
+  if (p <= 0 || Math.random() >= p) {
+    return { occurred: false, delayHours: 0, cost: 0 };
+  }
+  return {
+    occurred: true,
+    delayHours: rollBreakdownDelayHours(),
+    cost: breakdownCost(vehicle.purchasePrice),
+  };
+}
+
+function applyBreakdownToShipment<T extends { arrivalTime: string }>(
+  shipment: T,
+  delayHours: number,
+): T {
+  if (delayHours <= 0) return shipment;
+  const ms = new Date(shipment.arrivalTime).getTime() + delayHours * 60 * 60 * 1000;
+  return { ...shipment, arrivalTime: new Date(ms).toISOString() };
+}
+
 function freshGameState(): GameState {
   const wh = createStarterWarehouse();
   const startDate = new Date(GAME_START_DATE.getTime());
-  // Seed 3 contracts so the player has visible work from minute one.
+  // Seed 3 onboarding contracts — guaranteed-fulfillable (8-9 day deadline,
+  // tier-0 supplier products). The new player learns the buy→ship loop on
+  // these without losing. After they're done, normal generation kicks in
+  // with the strict 2-4 day windows.
+  const tier0Suppliers = SUPPLIERS_FOR_TIER0;
+  const tier0Products = new Set(tier0Suppliers.flatMap((s) => s.productIds));
   const seedContracts: SalesContract[] = [];
   for (let i = 0; i < 3; i++) {
-    const c = generateRandomContract(startDate);
+    const c = generateRandomContract(startDate, [], {
+      availableProductIds: tier0Products,
+      onboarding: true,
+    });
     if (c) seedContracts.push(c);
   }
+  const starterEmployees = createStarterEmployees(startDate);
+  const starterVehicles = createStarterVehicles(wh.id);
   return {
     gameDate: new Date(GAME_START_DATE.getTime()),
     startDate,
@@ -197,6 +296,13 @@ function freshGameState(): GameState {
     assets: { ...STARTING_ASSETS },
     monthsCompleted: 0,
     gameOverReason: null,
+    reputation: REP_START,
+    reputationHistory: [],
+    alerts: [],
+    questClaimed: {},
+    toolUsage: { eoq: 0, abcxyz: 0, ss: 0 },
+    employees: starterEmployees,
+    vehicles: starterVehicles,
     warehouses: [wh],
     activeWarehouseId: wh.id,
     buildMode: {
@@ -274,22 +380,24 @@ export const useGameStore = create<GameStore>()(
 
       startNewGame: async () => {
         await deleteFromIDB();
-        const tutorialDone =
-          typeof window !== 'undefined' &&
-          window.localStorage.getItem(TUTORIAL_COMPLETED_KEY) === 'true';
+        // A.1: "Новая игра" always replays the tutorial, regardless of whether
+        // the player completed it in a previous session. We clear the
+        // completion flag so the tutorial state in freshGameState takes effect.
+        if (typeof window !== 'undefined') {
+          window.localStorage.removeItem(TUTORIAL_COMPLETED_KEY);
+        }
         set((s) => {
           Object.assign(s, freshGameState());
           s.currentScreen = 'game';
           s.toasts = [];
-          s.pauseResumeSpeed = 'normal';
+          s.pauseResumeSpeed = 'slow';
           s.hasSaveOnDisk = false;
-          if (!tutorialDone) {
-            s.tutorial.isActive = true;
-            s.tutorial.currentStep = 0;
-            // Pause game while tutorial overlays the UI
-            s.speed = 'paused';
-            s.status = 'paused';
-          }
+          // Tutorial is mandatory on every new game.
+          s.tutorial.isActive = true;
+          s.tutorial.currentStep = 0;
+          // Pause game while tutorial overlays the UI.
+          s.speed = 'paused';
+          s.status = 'paused';
         });
         gameClock.setSpeed(get().speed);
       },
@@ -350,6 +458,43 @@ export const useGameStore = create<GameStore>()(
             };
           }
           if (s.pendingEventModal === undefined) s.pendingEventModal = null;
+          // v2 migration: employees roster (legacy saves get the starter trio).
+          if (!Array.isArray(s.employees) || s.employees.length === 0) {
+            s.employees = createStarterEmployees(new Date(s.startDate));
+          }
+          // v4 migration: reputation. Old saves: assume neutral 50.
+          if (typeof s.reputation !== 'number') s.reputation = REP_START;
+          if (!Array.isArray(s.reputationHistory)) s.reputationHistory = [];
+          // v5 migration: alerts watchdog.
+          if (!Array.isArray(s.alerts)) s.alerts = [];
+          // v6 migration: quest progress map.
+          if (!s.questClaimed || typeof s.questClaimed !== 'object') s.questClaimed = {};
+          // v7 migration: tool usage counters.
+          if (!s.toolUsage || typeof s.toolUsage !== 'object') {
+            s.toolUsage = { eoq: 0, abcxyz: 0, ss: 0 };
+          }
+          // v3 migration: vehicles. Reset any persisted enroute → idle, since
+          // shipment ids may have been pruned. resolveDueShipments will rebind.
+          if (!Array.isArray(s.vehicles) || s.vehicles.length === 0) {
+            s.vehicles = [
+              {
+                id: 'starter-truck',
+                type: 'truck',
+                capacityTons: 20,
+                homeWarehouseId: s.activeWarehouseId,
+                status: 'idle',
+                conditionPct: 100,
+                purchasePrice: 800_000,
+              },
+            ];
+          } else {
+            for (const v of s.vehicles) {
+              if (!v.shipmentId || !s.shipments.some((sh) => sh.id === v.shipmentId && sh.status === 'in-transit')) {
+                v.status = 'idle';
+                v.shipmentId = undefined;
+              }
+            }
+          }
           if (!s.tutorial) s.tutorial = { isActive: false, currentStep: 0 };
           else {
             // Never restore active tutorial across loads
@@ -378,6 +523,13 @@ export const useGameStore = create<GameStore>()(
             assets: state.assets,
             monthsCompleted: state.monthsCompleted,
             gameOverReason: state.gameOverReason,
+            reputation: state.reputation,
+            reputationHistory: state.reputationHistory,
+            alerts: state.alerts,
+            questClaimed: state.questClaimed,
+            toolUsage: state.toolUsage,
+            employees: state.employees,
+            vehicles: state.vehicles,
             warehouses: state.warehouses,
             activeWarehouseId: state.activeWarehouseId,
             buildMode: {
@@ -511,6 +663,9 @@ export const useGameStore = create<GameStore>()(
         // Contract lifecycle: expire/fail/generate
         processContractLifecycle(set, get, nextDate);
 
+        // Safety-stock watchdog — refresh actionable alerts at midnight.
+        runAlertWatchdog(set, get, nextDate);
+
         // Event scheduling
         if (shouldScheduleNextEvent(get())) {
           get().triggerEvent();
@@ -580,6 +735,19 @@ export const useGameStore = create<GameStore>()(
           });
           return { ok: false, reason: 'over-capacity' };
         }
+        if (getFreeDriverCount(s) < 1) {
+          get().showToast({ type: 'error', title: 'shipment.toast.noDriver' });
+          return { ok: false, reason: 'no-driver' };
+        }
+        const vehicle = pickFreeVehicle(s, mode, cargoTons);
+        if (!vehicle) {
+          get().showToast({
+            type: 'error',
+            title: 'fleet.toast.noVehicle',
+            params: { type: `fleet.type.${mode}` },
+          });
+          return { ok: false, reason: 'no-vehicle' };
+        }
         const cost = calculateShipmentCost(route, mode, cargoTons);
         if (s.cash < cost) {
           get().showToast({
@@ -588,7 +756,7 @@ export const useGameStore = create<GameStore>()(
           });
           return { ok: false, reason: 'no-cash' };
         }
-        const shipment: Shipment = createShipment({
+        const baseShipment: Shipment = createShipment({
           route,
           mode,
           cargoTons,
@@ -596,10 +764,24 @@ export const useGameStore = create<GameStore>()(
           cargoDescription: description,
           purpose: 'manual',
         });
+        const breakdown = rollBreakdownFor(vehicle);
+        const shipment: Shipment = applyBreakdownToShipment(baseShipment, breakdown.delayHours);
         set((draft) => {
           draft.shipments.push(shipment);
-          draft.cash -= cost;
+          draft.cash -= cost + breakdown.cost;
+          const v = draft.vehicles.find((x) => x.id === vehicle.id);
+          if (v) {
+            v.status = 'enroute';
+            v.shipmentId = shipment.id;
+          }
         });
+        if (breakdown.occurred) {
+          get().showToast({
+            type: 'warning',
+            title: 'fleet.toast.breakdown',
+            params: { hours: breakdown.delayHours, cost: breakdown.cost },
+          });
+        }
         const from = findCity(route.fromCityId)?.name ?? route.fromCityId;
         const to = findCity(route.toCityId)?.name ?? route.toCityId;
         get().showToast({
@@ -620,6 +802,17 @@ export const useGameStore = create<GameStore>()(
         if (!supplier.productIds.includes(productId)) {
           get().showToast({ type: 'error', title: 'procurement.toast.notInCatalog' });
           return { ok: false, reason: 'not-in-catalog' };
+        }
+        // E.3: large orders require the player to have used the EOQ calculator
+        // at least once. Soft-mandatory teaching loop.
+        const LARGE_ORDER_THRESHOLD = 200;
+        if (quantity >= LARGE_ORDER_THRESHOLD && (s.toolUsage?.eoq ?? 0) === 0) {
+          get().showToast({
+            type: 'warning',
+            title: 'procurement.toast.eoqGate',
+            params: { threshold: LARGE_ORDER_THRESHOLD },
+          });
+          return { ok: false, reason: 'eoq-required' };
         }
         if (quantity < supplier.minOrderQuantity) {
           get().showToast({
@@ -695,9 +888,30 @@ export const useGameStore = create<GameStore>()(
             params: { hours: Math.round(reliabilityDelayMs / 3_600_000), supplier: supplier.name },
           });
         }
+        // D.1: dock throughput — each dock handles one inbound shipment per
+        // DOCK_PROCESSING_HOURS. If the destination warehouse already has
+        // more in-flight inbound shipments than docks, this one queues.
+        const dockCount = Math.max(1, destWh.objects.filter((o) => o.type === 'dock').length);
+        const inflightInbound = s.shipments.filter(
+          (sh) =>
+            sh.status === 'in-transit' &&
+            sh.purpose === 'procurement' &&
+            sh.destinationWarehouseId === destWh.id,
+        ).length;
+        const queueExcess = Math.max(0, inflightInbound - dockCount + 1);
+        const dockQueueMs = queueExcess * 12 * 60 * 60 * 1000;
+        if (dockQueueMs > 0) {
+          get().showToast({
+            type: 'warning',
+            title: 'procurement.toast.dockQueue',
+            params: { hours: queueExcess * 12 },
+          });
+        }
         const shipment = {
           ...baseShipment,
-          arrivalTime: new Date(dep + processingMs + transitMs + reliabilityDelayMs).toISOString(),
+          arrivalTime: new Date(
+            dep + processingMs + transitMs + reliabilityDelayMs + dockQueueMs,
+          ).toISOString(),
         };
 
         const orderId = nanoid(8);
@@ -761,6 +975,10 @@ export const useGameStore = create<GameStore>()(
         if (!contract || contract.status !== 'accepted') {
           return { ok: false, reason: 'not-accepted' };
         }
+        if (getFreeDriverCount(s) < 1) {
+          get().showToast({ type: 'error', title: 'shipment.toast.noDriver' });
+          return { ok: false, reason: 'no-driver' };
+        }
         const wh = s.warehouses.find((w) => w.id === fromWarehouseId);
         if (!wh) return { ok: false, reason: 'no-warehouse' };
         const inv = getInventoryItem(wh, contract.productId);
@@ -789,10 +1007,33 @@ export const useGameStore = create<GameStore>()(
           });
           return { ok: false, reason: 'over-capacity' };
         }
-        const shipCost = calculateShipmentCost(route, mode, cargoTons);
+        const vehicle = pickFreeVehicle(s, mode, cargoTons);
+        if (!vehicle) {
+          get().showToast({
+            type: 'error',
+            title: 'fleet.toast.noVehicle',
+            params: { type: `fleet.type.${mode}` },
+          });
+          return { ok: false, reason: 'no-vehicle' };
+        }
+        const baseShipCost = calculateShipmentCost(route, mode, cargoTons);
+        // D.2: zone-aware shipping discount — −2% per matching-category tile, cap −20%.
+        const zoneDiscount = getZoneShippingDiscount(wh, product.category);
+        const shipCost = Math.round(baseShipCost * (1 - zoneDiscount));
         if (s.cash < shipCost) {
           get().showToast({ type: 'error', title: 'shipment.toast.notEnoughCash' });
           return { ok: false, reason: 'no-cash' };
+        }
+        if (zoneDiscount > 0) {
+          get().showToast({
+            type: 'success',
+            title: 'warehouse.toast.zoneBonus',
+            params: {
+              category: product.category,
+              pct: Math.round(zoneDiscount * 100),
+              saved: baseShipCost - shipCost,
+            },
+          });
         }
         const cargo: CargoItem[] = [{ productId: contract.productId, quantity: contract.quantity }];
         const baseShip = createShipment({
@@ -810,20 +1051,34 @@ export const useGameStore = create<GameStore>()(
         const routeMult = getRouteTimeMultiplier(s.activeEffects, route.id);
         const dep = new Date(baseShip.departureTime).getTime();
         const arr = new Date(baseShip.arrivalTime).getTime();
-        const shipment = {
+        const routedShipment = {
           ...baseShip,
           arrivalTime: new Date(dep + (arr - dep) * routeMult).toISOString(),
         };
+        const breakdown = rollBreakdownFor(vehicle);
+        const shipment = applyBreakdownToShipment(routedShipment, breakdown.delayHours);
 
         set((draft) => {
           const w = draft.warehouses.find((x) => x.id === fromWarehouseId);
           if (!w) return;
           removeInventory(w, contract.productId, contract.quantity);
-          draft.cash -= shipCost;
+          draft.cash -= shipCost + breakdown.cost;
           draft.shipments.push(shipment);
           const target = draft.salesContracts.find((x) => x.id === contractId);
           if (target) target.fulfilledByShipmentId = shipment.id;
+          const v = draft.vehicles.find((x) => x.id === vehicle.id);
+          if (v) {
+            v.status = 'enroute';
+            v.shipmentId = shipment.id;
+          }
         });
+        if (breakdown.occurred) {
+          get().showToast({
+            type: 'warning',
+            title: 'fleet.toast.breakdown',
+            params: { hours: breakdown.delayHours, cost: breakdown.cost },
+          });
+        }
         get().showToast({
           type: 'success',
           title: 'contract.toast.dispatched',
@@ -839,6 +1094,16 @@ export const useGameStore = create<GameStore>()(
         if (c.status === 'available') {
           set((draft) => {
             draft.salesContracts = draft.salesContracts.filter((x) => x.id !== contractId);
+            // Soft penalty for ghosting an offered contract.
+            const delta = cancelOfferedDelta();
+            draft.reputation = clampReputation(draft.reputation + delta);
+            draft.reputationHistory.push({
+              date: draft.gameDate.toISOString(),
+              delta,
+              reason: 'cancel',
+              refId: contractId,
+            });
+            draft.reputationHistory = pruneHistory(draft.reputationHistory, draft.gameDate);
           });
           return;
         }
@@ -849,6 +1114,16 @@ export const useGameStore = create<GameStore>()(
             if (!target) return;
             target.status = 'failed';
             draft.cash -= penalty;
+            // Same as failure: rep hit scaled by penalty.
+            const delta = failDelta(c.penaltyForFailure);
+            draft.reputation = clampReputation(draft.reputation + delta);
+            draft.reputationHistory.push({
+              date: draft.gameDate.toISOString(),
+              delta,
+              reason: 'fail',
+              refId: contractId,
+            });
+            draft.reputationHistory = pruneHistory(draft.reputationHistory, draft.gameDate);
           });
           get().showToast({
             type: 'warning',
@@ -867,6 +1142,10 @@ export const useGameStore = create<GameStore>()(
         if (!route.availableModes.includes(mode)) {
           get().showToast({ type: 'error', title: 'shipment.toast.modeUnavailable' });
           return { ok: false, reason: 'mode-unavailable' };
+        }
+        if (getFreeDriverCount(s) < 1) {
+          get().showToast({ type: 'error', title: 'shipment.toast.noDriver' });
+          return { ok: false, reason: 'no-driver' };
         }
         const wh = s.warehouses.find((w) => w.id === fromWarehouseId);
         if (!wh) return { ok: false, reason: 'no-warehouse' };
@@ -888,6 +1167,15 @@ export const useGameStore = create<GameStore>()(
             params: { max: modeCfg.capacityTons },
           });
           return { ok: false, reason: 'over-capacity' };
+        }
+        const vehicle = pickFreeVehicle(s, mode, cargoTons);
+        if (!vehicle) {
+          get().showToast({
+            type: 'error',
+            title: 'fleet.toast.noVehicle',
+            params: { type: `fleet.type.${mode}` },
+          });
+          return { ok: false, reason: 'no-vehicle' };
         }
         const shipCost = calculateShipmentCost(route, mode, cargoTons);
         if (s.cash < shipCost) {
@@ -912,17 +1200,31 @@ export const useGameStore = create<GameStore>()(
         const routeMult = getRouteTimeMultiplier(s.activeEffects, route.id);
         const depMs = new Date(baseShipment.departureTime).getTime();
         const arrMs = new Date(baseShipment.arrivalTime).getTime();
-        const shipment = {
+        const routedCargoShipment = {
           ...baseShipment,
           arrivalTime: new Date(depMs + (arrMs - depMs) * routeMult).toISOString(),
         };
+        const breakdown = rollBreakdownFor(vehicle);
+        const shipment = applyBreakdownToShipment(routedCargoShipment, breakdown.delayHours);
         set((draft) => {
           const w = draft.warehouses.find((x) => x.id === fromWarehouseId);
           if (!w) return;
           for (const c of cargo) removeInventory(w, c.productId, c.quantity);
-          draft.cash -= shipCost;
+          draft.cash -= shipCost + breakdown.cost;
           draft.shipments.push(shipment);
+          const v = draft.vehicles.find((x) => x.id === vehicle.id);
+          if (v) {
+            v.status = 'enroute';
+            v.shipmentId = shipment.id;
+          }
         });
+        if (breakdown.occurred) {
+          get().showToast({
+            type: 'warning',
+            title: 'fleet.toast.breakdown',
+            params: { hours: breakdown.delayHours, cost: breakdown.cost },
+          });
+        }
         get().showToast({
           type: 'success',
           title: 'shipment.toast.dispatched',
@@ -1142,6 +1444,214 @@ export const useGameStore = create<GameStore>()(
         });
       },
 
+      // ----- HR -----
+
+      hireEmployee: (role) => {
+        const s = get();
+        const def = ROLE_DEFINITIONS[role];
+        if (!def) return { ok: false, reason: 'unknown-role' };
+        if (s.cash < def.hireFee) {
+          get().showToast({
+            type: 'error',
+            title: 'hr.toast.notEnoughCash',
+            params: { fee: def.hireFee },
+          });
+          return { ok: false, reason: 'no-cash' };
+        }
+        const employee = createEmployee(role, s.gameDate);
+        set((draft) => {
+          draft.cash -= def.hireFee;
+          draft.employees.push(employee);
+          if (role === 'loader') draft.workersCount = draft.employees.filter((e) => e.role === 'loader').length;
+        });
+        get().showToast({
+          type: 'success',
+          title: 'hr.toast.hired',
+          params: { role: `hr.role.${role}`, name: employee.name },
+        });
+        return { ok: true };
+      },
+
+      fireEmployee: (employeeId) => {
+        const s = get();
+        const e = s.employees.find((x) => x.id === employeeId);
+        if (!e) return false;
+        // Block firing a driver whose shipment is still in flight.
+        if (e.role === 'driver') {
+          const totalDrivers = s.employees.filter((x) => x.role === 'driver').length;
+          const drivingShipments = s.shipments.filter(
+            (sh) => sh.status === 'in-transit' && sh.purpose !== 'procurement',
+          ).length;
+          if (drivingShipments >= totalDrivers) {
+            get().showToast({ type: 'error', title: 'hr.toast.driverBusy' });
+            return false;
+          }
+        }
+        set((draft) => {
+          draft.employees = draft.employees.filter((x) => x.id !== employeeId);
+          draft.workersCount = draft.employees.filter((x) => x.role === 'loader').length;
+        });
+        get().showToast({
+          type: 'info',
+          title: 'hr.toast.fired',
+          params: { name: e.name },
+        });
+        return true;
+      },
+
+      // ----- Fleet -----
+
+      purchaseVehicle: (type, homeWarehouseId) => {
+        const s = get();
+        const def = VEHICLE_CLASSES[type];
+        if (!def) return { ok: false, reason: 'unknown-type' };
+        if (s.cash < def.purchasePrice) {
+          get().showToast({
+            type: 'error',
+            title: 'fleet.toast.notEnoughCash',
+            params: { price: def.purchasePrice },
+          });
+          return { ok: false, reason: 'no-cash' };
+        }
+        const homeId = homeWarehouseId ?? s.activeWarehouseId;
+        const wh = s.warehouses.find((w) => w.id === homeId);
+        if (!wh) return { ok: false, reason: 'no-warehouse' };
+        const vehicle = createVehicle(type, homeId);
+        set((draft) => {
+          draft.cash -= def.purchasePrice;
+          draft.vehicles.push(vehicle);
+        });
+        get().showToast({
+          type: 'success',
+          title: 'fleet.toast.purchased',
+          params: { type: `fleet.type.${type}` },
+        });
+        return { ok: true };
+      },
+
+      sellVehicle: (vehicleId) => {
+        const s = get();
+        const v = s.vehicles.find((x) => x.id === vehicleId);
+        if (!v) return { ok: false, reason: 'not-found' };
+        if (v.status === 'enroute') {
+          get().showToast({ type: 'error', title: 'fleet.toast.busy' });
+          return { ok: false, reason: 'busy' };
+        }
+        const refund = Math.round(v.purchasePrice * 0.6 * (v.conditionPct / 100));
+        set((draft) => {
+          draft.vehicles = draft.vehicles.filter((x) => x.id !== vehicleId);
+          draft.cash += refund;
+        });
+        get().showToast({
+          type: 'info',
+          title: 'fleet.toast.sold',
+          params: { type: `fleet.type.${v.type}`, refund },
+        });
+        return { ok: true };
+      },
+
+      repairVehicle: (vehicleId) => {
+        const s = get();
+        const v = s.vehicles.find((x) => x.id === vehicleId);
+        if (!v) return { ok: false, reason: 'not-found' };
+        if (v.status === 'enroute') {
+          get().showToast({ type: 'error', title: 'fleet.toast.busy' });
+          return { ok: false, reason: 'busy' };
+        }
+        if (v.conditionPct >= 100) return { ok: false, reason: 'no-need' };
+        const cost = Math.round(v.purchasePrice * ((100 - v.conditionPct) / 100) * 0.4);
+        if (s.cash < cost) {
+          get().showToast({
+            type: 'error',
+            title: 'fleet.toast.repairNotEnoughCash',
+            params: { cost },
+          });
+          return { ok: false, reason: 'no-cash' };
+        }
+        set((draft) => {
+          const target = draft.vehicles.find((x) => x.id === vehicleId);
+          if (!target) return;
+          target.conditionPct = 100;
+          target.status = 'idle';
+          draft.cash -= cost;
+        });
+        get().showToast({
+          type: 'success',
+          title: 'fleet.toast.repaired',
+          params: { type: `fleet.type.${v.type}`, cost },
+        });
+        return { ok: true };
+      },
+
+      // ----- Warehouses -----
+
+      openWarehouse: (cityId, preset) => {
+        const s = get();
+        const def = WAREHOUSE_PRESETS[preset];
+        if (!def) return { ok: false, reason: 'unknown-preset' };
+        if (s.warehouses.some((w) => w.city === cityId)) {
+          get().showToast({ type: 'error', title: 'warehouse.toast.alreadyExists' });
+          return { ok: false, reason: 'already-exists' };
+        }
+        if (s.cash < def.openingCost) {
+          get().showToast({
+            type: 'error',
+            title: 'warehouse.toast.notEnoughOpen',
+            params: { cost: def.openingCost },
+          });
+          return { ok: false, reason: 'no-cash' };
+        }
+        const wh = createWarehouse(cityId, preset);
+        set((draft) => {
+          draft.cash -= def.openingCost;
+          draft.warehouses.push(wh);
+          draft.activeWarehouseId = wh.id;
+          // A.4: do NOT close the modal here. Closing immediately on click
+          // lets the same mouseup bleed through to a route line behind. The
+          // modal will show the "already-here" badge so player closes manually.
+        });
+        get().showToast({
+          type: 'success',
+          title: 'warehouse.toast.opened',
+          params: { name: wh.name, cost: def.openingCost },
+        });
+        return { ok: true };
+      },
+
+      setActiveWarehouse: (warehouseId) => {
+        const s = get();
+        if (!s.warehouses.some((w) => w.id === warehouseId)) return;
+        set((draft) => {
+          draft.activeWarehouseId = warehouseId;
+        });
+      },
+
+      // ----- Quests -----
+
+      markToolUsed: (tool) => {
+        set((s) => {
+          s.toolUsage[tool] = (s.toolUsage[tool] ?? 0) + 1;
+        });
+      },
+
+      claimQuest: (questId) => {
+        const s = get();
+        const def = getQuestDef(questId);
+        if (!def) return { ok: false, reason: 'unknown' };
+        if (s.questClaimed[questId]) return { ok: false, reason: 'already-claimed' };
+        if (!def.isComplete(s)) return { ok: false, reason: 'not-complete' };
+        set((draft) => {
+          draft.cash += def.reward;
+          draft.questClaimed[questId] = true;
+        });
+        get().showToast({
+          type: 'success',
+          title: 'quests.toast.claimed',
+          params: { title: def.titleKey, amount: def.reward },
+        });
+        return { ok: true };
+      },
+
       // ----- Tutorial -----
 
       startTutorial: () => {
@@ -1168,7 +1678,15 @@ export const useGameStore = create<GameStore>()(
         set((s) => {
           s.tutorial.isActive = false;
           s.tutorial.currentStep = 0;
+          // A.2: skipping the tutorial still drops the player into a playable
+          // slow-speed game — not a frozen paused screen.
+          if (s.status === 'paused') {
+            s.speed = 'slow';
+            s.status = 'playing';
+            s.pauseResumeSpeed = 'slow';
+          }
         });
+        gameClock.setSpeed(get().speed);
       },
       finishTutorial: () => {
         if (typeof window !== 'undefined') {
@@ -1177,7 +1695,14 @@ export const useGameStore = create<GameStore>()(
         set((s) => {
           s.tutorial.isActive = false;
           s.tutorial.currentStep = 0;
+          // E.1: ease into the game at half-speed so the player has time to act.
+          if (s.status === 'paused') {
+            s.speed = 'slow';
+            s.status = 'playing';
+            s.pauseResumeSpeed = 'slow';
+          }
         });
+        gameClock.setSpeed(get().speed);
       },
 
       showToast: ({ id, type, title, description, params, rawDescription }) =>
@@ -1231,6 +1756,16 @@ function resolveDueShipments(
       sh.status = 'delivered';
       sh.resolved = true;
 
+      // Release vehicle (procurement uses supplier's, so skip).
+      if (sh.purpose !== 'procurement') {
+        const v = draft.vehicles.find((x) => x.shipmentId === sh.id);
+        if (v) {
+          v.status = 'idle';
+          v.shipmentId = undefined;
+          v.conditionPct = Math.max(0, v.conditionPct - rollWear());
+        }
+      }
+
       if (sh.purpose === 'procurement' && sh.destinationWarehouseId) {
         const wh = draft.warehouses.find((w) => w.id === sh.destinationWarehouseId);
         const po = draft.purchaseOrders.find((p) => p.id === sh.relatedOrderId);
@@ -1258,6 +1793,16 @@ function resolveDueShipments(
           };
           draft.salesHistory.push(rec);
           if (draft.salesHistory.length > 5000) draft.salesHistory.shift();
+          // Reputation gain for an on-time fulfillment.
+          const delta = fulfillDelta(c.totalRevenue);
+          draft.reputation = clampReputation(draft.reputation + delta);
+          draft.reputationHistory.push({
+            date: now.toISOString(),
+            delta,
+            reason: 'fulfill',
+            refId: c.id,
+          });
+          draft.reputationHistory = pruneHistory(draft.reputationHistory, now);
         }
       }
     }
@@ -1330,6 +1875,20 @@ function processContractLifecycle(
       let totalPenalty = 0;
       for (const f of toFail) totalPenalty += f.penalty;
       draft.cash -= totalPenalty;
+      // Reputation hit for each failed contract.
+      for (const f of toFail) {
+        const delta = failDelta(f.penalty);
+        draft.reputation = clampReputation(draft.reputation + delta);
+        draft.reputationHistory.push({
+          date: now.toISOString(),
+          delta,
+          reason: 'fail',
+          refId: f.id,
+        });
+      }
+      if (toFail.length > 0) {
+        draft.reputationHistory = pruneHistory(draft.reputationHistory, now);
+      }
     });
     if (toExpire.length > 0) {
       get().showToast({
@@ -1350,12 +1909,36 @@ function processContractLifecycle(
 
   // Generation cadence
   const activeAvailable = get().salesContracts.filter((c) => c.status === 'available').length;
-  if (shouldGenerateContracts(get().contractGeneratorLastTick, now, activeAvailable)) {
-    const count = 1 + Math.floor(Math.random() * 3);
+  // E.2: scale max contracts with months elapsed so new players aren't drowning
+  // in offers on day 1.
+  const maxContracts = getMaxActiveContracts(get());
+  if (
+    activeAvailable < maxContracts &&
+    shouldGenerateContracts(get().contractGeneratorLastTick, now, activeAvailable)
+  ) {
+    const slots = Math.max(1, maxContracts - activeAvailable);
+    const count = Math.min(slots, 1 + Math.floor(Math.random() * 3));
     const newOnes: SalesContract[] = [];
     const effects = get().activeEffects;
+    const managerBonus = countByRole(get().employees, 'manager');
+    const reputation = get().reputation;
+    // A.6: limit offered products to those a currently-unlocked supplier sells.
+    const unlockedSuppliers = getUnlockedSupplierIds(get());
+    const availableProductIds = unlockedSuppliers === null
+      ? undefined
+      : new Set(
+          SUPPLIERS.filter((s) => unlockedSuppliers.includes(s.id)).flatMap((s) => s.productIds),
+        );
+    // D.5: urgent set = products sold in the last 30 d but currently understocked
+    // across all warehouses (qty < SS@95% for σ over 7 d lead).
+    const urgentProductIds = computeUrgentProductIds(get());
     for (let i = 0; i < count; i++) {
-      const c = generateRandomContract(now, effects);
+      const c = generateRandomContract(now, effects, {
+        acceptDeadlineBonusDays: managerBonus,
+        reputation,
+        availableProductIds,
+        urgentProductIds,
+      });
       if (c) newOnes.push(c);
     }
     set((draft) => {
@@ -1369,6 +1952,34 @@ function processContractLifecycle(
         params: { count: newOnes.length },
       });
     }
+  }
+}
+
+/** At midnight: refresh below-SS alerts. We dedupe by (productId, warehouseId)
+ *  so an alert that already exists keeps its detectedAt timestamp. */
+function runAlertWatchdog(
+  set: (fn: (draft: GameStore) => void) => void,
+  get: () => GameStore,
+  now: Date,
+) {
+  const state = get();
+  const fresh = computeBelowSSAlerts(state, now);
+  const previous = state.alerts.filter((a) => a.kind !== 'belowSS');
+  const previousBelowSS = state.alerts.filter((a) => a.kind === 'belowSS');
+  const key = (a: { productId?: string; warehouseId?: string }) =>
+    `${a.productId ?? ''}::${a.warehouseId ?? ''}`;
+  const seen = new Map(previousBelowSS.map((a) => [key(a), a]));
+  const merged = fresh.map((a) => seen.get(key(a)) ?? a);
+  const newCount = merged.filter((a) => !seen.has(key(a))).length;
+  set((draft) => {
+    draft.alerts = [...previous, ...merged];
+  });
+  if (newCount > 0) {
+    get().showToast({
+      type: 'warning',
+      title: 'alerts.toast.belowSS',
+      params: { count: newCount },
+    });
   }
 }
 
@@ -1391,6 +2002,39 @@ function expireEffects(
       rawDescription: true,
     });
   }
+}
+
+/** D.5: products that the player has sold in the last 30 days but is now
+ *  understocked on (qty < safety stock at 95% / 7-day lead). Customers see
+ *  the shortage and issue urgent (1-2 day deadline) contracts. */
+function computeUrgentProductIds(state: GameStore): Set<string> {
+  const out = new Set<string>();
+  const nowMs = state.gameDate.getTime();
+  const windowStart = nowMs - 30 * 24 * 60 * 60 * 1000;
+  const recentProductIds = new Set<string>();
+  for (const s of state.salesHistory) {
+    const t = new Date(s.date).getTime();
+    if (t >= windowStart && t <= nowMs) recentProductIds.add(s.productId);
+  }
+  if (recentProductIds.size === 0) return out;
+  // Total inventory per product across all warehouses.
+  const inv = new Map<string, number>();
+  for (const wh of state.warehouses) {
+    for (const item of wh.inventory) {
+      inv.set(item.productId, (inv.get(item.productId) ?? 0) + item.quantity);
+    }
+  }
+  for (const pid of recentProductIds) {
+    const product = getProduct(pid);
+    if (!product) continue;
+    const sigma = estimateDailyDemandStdDev(state, product, 30);
+    if (sigma <= 0) continue;
+    const ss = calculateSafetyStock(95, sigma, 7).safetyStock;
+    if (ss <= 0) continue;
+    const stock = inv.get(pid) ?? 0;
+    if (stock < ss) out.add(pid);
+  }
+  return out;
 }
 
 function applyTemplateEffects(
@@ -1462,6 +2106,32 @@ function applyTemplateEffects(
     set((draft) => {
       draft.activeEffects.push(newEffect);
     });
+
+    // Retroactive: demand_spike inflates already-offered contracts in matching
+    // category. Players see the change immediately on the Contracts panel
+    // — otherwise the event feels purely cosmetic.
+    if (eff.type === 'demand_spike' && target.type === 'category' && (target.ids?.length ?? 0) > 0) {
+      const cats = new Set(target.ids);
+      let touched = 0;
+      set((draft) => {
+        for (const c of draft.salesContracts) {
+          if (c.status !== 'available') continue;
+          const product = getProduct(c.productId);
+          if (!product || !cats.has(product.category)) continue;
+          c.quantity = Math.max(1, Math.round(c.quantity * eff.magnitude));
+          c.totalRevenue = Math.round(c.pricePerUnit * c.quantity);
+          c.penaltyForFailure = Math.round(c.penaltyForFailure * eff.magnitude);
+          touched += 1;
+        }
+      });
+      if (touched > 0) {
+        get().showToast({
+          type: 'info',
+          title: 'event.toast.demandSpikeApplied',
+          params: { count: touched, multiplier: eff.magnitude.toFixed(1) },
+        });
+      }
+    }
   }
 }
 

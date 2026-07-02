@@ -17,6 +17,8 @@ interface Props {
 
 export function EOQCalculator({ onApply }: Props) {
   const { t } = useTranslation();
+  const warehouses = useGameStore((s) => s.warehouses);
+  const activeWarehouseId = useGameStore((s) => s.activeWarehouseId);
 
   const [productId, setProductId] = useState(PRODUCTS[0]!.id);
   const eligibleSuppliers = useMemo(
@@ -24,6 +26,7 @@ export function EOQCalculator({ onApply }: Props) {
     [productId],
   );
   const [supplierId, setSupplierId] = useState(eligibleSuppliers[0]?.id ?? SUPPLIERS[0]!.id);
+  const [warehouseId, setWarehouseId] = useState(activeWarehouseId);
   const [D, setD] = useState(1000);
   const [S, setS] = useState(5000);
   const [H, setH] = useState(50);
@@ -32,12 +35,20 @@ export function EOQCalculator({ onApply }: Props) {
   const product = getProduct(productId);
   const supplier = getSupplier(supplierId);
 
+  const markToolUsed = useGameStore((s) => s.markToolUsed);
+
   const handleAutoFill = () => {
     if (!product || !supplier) return;
-    const inp = estimateEOQInputsForProduct(useGameStore.getState(), product, supplier);
+    const inp = estimateEOQInputsForProduct(
+      useGameStore.getState(),
+      product,
+      supplier,
+      warehouseId,
+    );
     setD(Math.round(inp.annualDemand));
     setS(Math.round(inp.orderingCost));
     setH(Math.round(inp.holdingCostPerUnit));
+    markToolUsed('eoq');
   };
 
   const result = useMemo(
@@ -90,6 +101,23 @@ export function EOQCalculator({ onApply }: Props) {
         </label>
       </div>
 
+      {warehouses.length > 1 && (
+        <label className="flex flex-col gap-1 text-xs">
+          <span className="text-brand-blue/70">{t('tools.common.warehouse')}</span>
+          <select
+            value={warehouseId}
+            onChange={(e) => setWarehouseId(e.target.value)}
+            className="rounded-md border border-brand-blue/20 bg-white px-2 py-1.5 text-sm"
+          >
+            {warehouses.map((w) => (
+              <option key={w.id} value={w.id}>
+                {w.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+
       <Button size="sm" variant="outline" onClick={handleAutoFill}>
         {t('tools.common.autoFill')}
       </Button>
@@ -132,9 +160,10 @@ export function EOQCalculator({ onApply }: Props) {
 
       {onApply && (
         <Button
-          onClick={() =>
-            onApply({ productId, supplierId, quantity: result.optimalQuantity })
-          }
+          onClick={() => {
+            markToolUsed('eoq');
+            onApply({ productId, supplierId, quantity: result.optimalQuantity });
+          }}
         >
           {t('tools.eoqUi.applyToProcurement')}
         </Button>

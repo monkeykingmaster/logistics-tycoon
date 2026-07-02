@@ -5,14 +5,20 @@ import { GameOverModal } from '@/ui/components/GameOverModal';
 import { BuildButton } from '@/ui/warehouse/BuildButton';
 import { BuildSidebar } from '@/ui/warehouse/BuildSidebar';
 import { CapacityBar } from '@/ui/warehouse/CapacityBar';
+import { WarehouseLegend } from '@/ui/warehouse/WarehouseLegend';
 import { ViewTabs } from '@/ui/map/ViewTabs';
 import { CityModal } from '@/ui/map/CityModal';
 import { RouteModal } from '@/ui/map/RouteModal';
 import { ShipmentsList } from '@/ui/map/ShipmentsList';
 import { TopBarButtons } from '@/ui/common/TopBarButtons';
+import { DailyAlertFeed } from '@/ui/common/DailyAlertFeed';
 import { ProcurementPanel } from '@/ui/procurement/ProcurementPanel';
 import { ContractsPanel } from '@/ui/contracts/ContractsPanel';
 import { InventoryPanel } from '@/ui/inventory/InventoryPanel';
+import { HRPanel } from '@/ui/hr/HRPanel';
+import { FleetPanel } from '@/ui/fleet/FleetPanel';
+import { AlertsPanel } from '@/ui/alerts/AlertsPanel';
+import { QuestWidget } from '@/ui/quests/QuestWidget';
 import { ToolsPanel } from '@/ui/tools/ToolsPanel';
 import { EventModal } from '@/ui/events/EventModal';
 import { TutorialOverlay } from '@/ui/tutorial/TutorialOverlay';
@@ -42,6 +48,9 @@ export function GameScreen() {
   const [procurementOpen, setProcurementOpen] = useState(false);
   const [contractsOpen, setContractsOpen] = useState(false);
   const [inventoryOpen, setInventoryOpen] = useState(false);
+  const [hrOpen, setHrOpen] = useState(false);
+  const [fleetOpen, setFleetOpen] = useState(false);
+  const [alertsOpen, setAlertsOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const triggerEvent = useGameStore((s) => s.triggerEvent);
 
@@ -64,6 +73,10 @@ export function GameScreen() {
     function onKey(e: KeyboardEvent) {
       const target = e.target as HTMLElement | null;
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
+      // Any open Radix dialog / alert-dialog short-circuits hotkeys so M/W/Space
+      // don't accidentally fire while the user is interacting with a modal.
+      if (document.querySelector('[role="dialog"][data-state="open"]')) return;
+      if (document.querySelector('[role="alertdialog"][data-state="open"]')) return;
 
       if (e.key === 'Escape') {
         e.preventDefault();
@@ -118,15 +131,24 @@ export function GameScreen() {
   return (
     <div className="pointer-events-none absolute inset-0 z-10">
       <div className="pointer-events-auto">
-        <HUD onMenuClick={() => setPauseOpen(true)} />
+        <HUD onMenuClick={() => setPauseOpen(true)} onAlertsClick={() => setAlertsOpen(true)} />
       </div>
       <ViewTabs />
+
+      <DailyAlertFeed
+        onOpenAlerts={() => setAlertsOpen(true)}
+        onOpenContracts={() => setContractsOpen(true)}
+        onOpenFleet={() => setFleetOpen(true)}
+        onOpenHR={() => setHrOpen(true)}
+      />
 
       <TopBarButtons
         onOpenProcurement={() => setProcurementOpen(true)}
         onOpenContracts={() => setContractsOpen(true)}
         onOpenInventory={() => setInventoryOpen(true)}
         onOpenTools={() => setToolsOpen(true)}
+        onOpenHR={() => setHrOpen(true)}
+        onOpenFleet={() => setFleetOpen(true)}
       />
       {import.meta.env.DEV && (
         <div className="pointer-events-auto fixed bottom-4 left-4 z-20">
@@ -141,6 +163,7 @@ export function GameScreen() {
           <BuildButton />
           <BuildSidebar />
           <CapacityBar />
+          <WarehouseLegend onOpenProcurement={() => setProcurementOpen(true)} />
         </>
       )}
 
@@ -151,6 +174,16 @@ export function GameScreen() {
       <ProcurementPanel open={procurementOpen} onOpenChange={setProcurementOpen} />
       <ContractsPanel open={contractsOpen} onOpenChange={setContractsOpen} />
       <InventoryPanel open={inventoryOpen} onOpenChange={setInventoryOpen} />
+      <HRPanel open={hrOpen} onOpenChange={setHrOpen} />
+      <FleetPanel open={fleetOpen} onOpenChange={setFleetOpen} />
+      <AlertsPanel
+        open={alertsOpen}
+        onOpenChange={setAlertsOpen}
+        onOpenProcurement={() => {
+          setAlertsOpen(false);
+          setProcurementOpen(true);
+        }}
+      />
       <ToolsPanel
         open={toolsOpen}
         onOpenChange={setToolsOpen}
@@ -163,6 +196,7 @@ export function GameScreen() {
       <PauseMenu open={pauseOpen} onOpenChange={setPauseOpen} />
       <GameOverModal />
       <TutorialOverlay />
+      <QuestWidget />
     </div>
   );
 }

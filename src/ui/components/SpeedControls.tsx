@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Pause, Play, FastForward, Rabbit } from 'lucide-react';
+import { Pause, Play, FastForward, Rabbit, Turtle } from 'lucide-react';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/ui/components/tooltip';
 import { useGameStore } from '@/store/gameStore';
 import { cn } from '@/lib/utils';
@@ -13,6 +13,7 @@ interface SpeedButtonConfig {
 
 const BUTTONS: SpeedButtonConfig[] = [
   { speed: 'paused', Icon: Pause, tooltipKey: 'speed.pause' },
+  { speed: 'slow', Icon: Turtle, tooltipKey: 'speed.slow' },
   { speed: 'normal', Icon: Play, tooltipKey: 'speed.normal' },
   { speed: 'fast', Icon: FastForward, tooltipKey: 'speed.fast' },
   { speed: 'ultra', Icon: Rabbit, tooltipKey: 'speed.ultra' },

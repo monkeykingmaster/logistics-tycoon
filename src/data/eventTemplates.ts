@@ -167,13 +167,13 @@ export const EVENT_TEMPLATES: EventTemplate[] = [
     choices: [
       {
         id: 'accept',
-        label: 'Принять (+5 000 000 ₽, поставщики менее надёжны 7 дн)',
+        label: 'Принять (+2 500 000 ₽, поставщики менее надёжны 7 дн)',
         description: 'Мгновенный доход, но цепочки поставок страдают.',
         effects: [
           {
             type: 'instant_revenue',
             target: { type: 'all' },
-            magnitude: 5_000_000,
+            magnitude: 2_500_000,
             durationDays: 0,
           },
           {
@@ -296,6 +296,25 @@ export const EVENT_TEMPLATES: EventTemplate[] = [
       },
     ],
     weight: 5,
+  },
+  {
+    id: 'supplier_quality_issue',
+    category: 'operational',
+    baseSeverity: 3,
+    emoji: '⚠️',
+    title: 'Проблемы качества у поставщика',
+    description:
+      'Один из поставщиков срывает сроки и шлёт бракованные партии. Ближайшие 10 дней его доставки будут менее надёжными.',
+    newsHeadline: '⚠️ Проблемы качества у одного из поставщиков',
+    effects: [
+      {
+        type: 'reliability_drop',
+        target: { type: 'supplier', ids: [] },
+        magnitude: 0.15,
+        durationDays: 10,
+      },
+    ],
+    weight: 8,
   },
 ];
 

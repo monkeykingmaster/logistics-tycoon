@@ -8,17 +8,29 @@ import type {
   TransportModeType,
 } from '@/core/types';
 
+/** Self-route (same fromCity/toCity) constants — in-city moves cost a flat fee
+ *  and take a fixed handover window. Without this, intra-city procurement was
+ *  free and arrived instantly, which broke supply-chain tension. */
+export const SELF_ROUTE_FLAT_COST = 1500;
+export const SELF_ROUTE_TRANSIT_HOURS = 6;
+
+function isSelfRoute(route: Route): boolean {
+  return route.fromCityId === route.toCityId;
+}
+
 export function calculateShipmentCost(
   route: Route,
   mode: TransportModeType,
   cargoTons: number,
 ): number {
+  if (isSelfRoute(route)) return SELF_ROUTE_FLAT_COST;
   const m = TRANSPORT_MODES[mode];
   return Math.round(m.fixedCost + m.costPerKmTon * route.distanceKm * cargoTons);
 }
 
 /** Game-hours required for the trip. */
 export function calculateShipmentDuration(route: Route, mode: TransportModeType): number {
+  if (isSelfRoute(route)) return SELF_ROUTE_TRANSIT_HOURS;
   const m = TRANSPORT_MODES[mode];
   return Math.ceil(route.distanceKm / m.speed);
 }

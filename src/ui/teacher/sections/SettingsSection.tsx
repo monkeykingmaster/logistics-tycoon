@@ -22,8 +22,10 @@ export function SettingsSection() {
   const students = useTeacherStore((s) => s.students);
   const regenerate = useTeacherStore((s) => s.regenerateMockData);
   const reset = useTeacherStore((s) => s.resetToDefault);
+  const importCSV = useTeacherStore((s) => s.importStudentsFromCSV);
 
   const [confirmResetOpen, setConfirmResetOpen] = useState(false);
+  const [csvText, setCsvText] = useState('');
 
   const group1 = students.filter((s) => s.groupId === 'Л-21-1');
   const group2 = students.filter((s) => s.groupId === 'Л-21-2');
@@ -86,6 +88,42 @@ export function SettingsSection() {
               <input type="checkbox" /> Еженедельный дайджест
             </label>
           </div>
+        </div>
+      </Card>
+
+      <Card className="p-4">
+        <div className="mb-2 text-sm font-semibold text-brand-blue">
+          📥 Импорт студентов из CSV
+        </div>
+        <p className="mb-2 text-xs text-brand-blue/70">
+          Формат: <code>ФИО,группа,оценка</code> — по одной строке на студента.
+          Заголовок необязателен, разделитель: запятая / точка-запятая / табуляция.
+        </p>
+        <textarea
+          value={csvText}
+          onChange={(e) => setCsvText(e.target.value)}
+          placeholder={'Иванов Иван Иванович,Л-22-1,4\nПетров Пётр Петрович,Л-22-1,5'}
+          rows={5}
+          className="w-full rounded-md border border-brand-blue/20 bg-white px-3 py-2 font-mono text-xs"
+        />
+        <div className="mt-2 flex gap-2">
+          <Button
+            onClick={async () => {
+              const result = await importCSV(csvText);
+              if (result.ok) {
+                toast.success(`Импортировано: ${result.count} ст. ${result.errors.length > 0 ? `(${result.errors.length} ошибок)` : ''}`);
+                setCsvText('');
+              } else {
+                toast.error(`Не удалось: ${result.errors[0] ?? 'unknown'}`);
+              }
+            }}
+            disabled={csvText.trim().length === 0}
+          >
+            Импортировать
+          </Button>
+          <Button variant="ghost" onClick={() => setCsvText('')}>
+            Очистить
+          </Button>
         </div>
       </Card>
 

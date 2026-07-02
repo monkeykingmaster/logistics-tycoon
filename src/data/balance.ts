@@ -2,7 +2,9 @@
  * All balance constants live here. Tweak from a single source of truth.
  */
 
-export const STARTING_CASH = 5_000_000;
+// Rebalance: 3M (between original 5M and the too-tight 1.5M). Enough to
+// stockpile + hire a driver, but not enough to buy everything day-1.
+export const STARTING_CASH = 3_000_000;
 export const VICTORY_VALUATION = 50_000_000;
 export const BANKRUPTCY_THRESHOLD = -500_000;
 export const BANKRUPTCY_DAYS_LIMIT = 7;
@@ -29,12 +31,16 @@ export const WAREHOUSE_GRID_W = 20;
 export const WAREHOUSE_GRID_H = 15;
 
 // --- Camera ---
-export const CAMERA_ZOOM_MIN = 0.5;
+// 0.2 lets the map zoom-to-fit on narrow viewports (1600×863 base into
+// viewports < ~800 wide). 2.0 caps the upper end for legibility.
+export const CAMERA_ZOOM_MIN = 0.2;
 export const CAMERA_ZOOM_MAX = 2.0;
 export const CAMERA_PAN_SPEED = 6;
 
 // --- Overflow penalty ---
-export const PALLET_OVERFLOW_PENALTY_PER_DAY = 1_000;
+// Bumped 10× to make overflow a real pressure for the player: 10 pallets over
+// capacity now cost 100K/day instead of 10K. Loaders can cut this back (A.1.b).
+export const PALLET_OVERFLOW_PENALTY_PER_DAY = 10_000;
 
 export const STARTING_WORKERS = 2;
 
@@ -45,11 +51,15 @@ export const STARTING_ASSETS = {
   debts: 0,
 } as const;
 
+// Halved across the board so the early-game has time to breathe. Player
+// can still hit "ultra" for a montage but the default (slow) is now ×0.25
+// of the original speed.
 export const SPEED_MULTIPLIERS = {
   paused: 0,
-  normal: 1,
-  fast: 3,
-  ultra: 5,
+  slow: 0.25,
+  normal: 0.5,
+  fast: 1.5,
+  ultra: 3,
 } as const;
 
 export const TICK_INTERVAL_MS = 1000;

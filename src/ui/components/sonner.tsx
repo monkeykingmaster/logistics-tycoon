@@ -5,7 +5,8 @@ type ToasterProps = React.ComponentProps<typeof Sonner>;
 export function Toaster(props: ToasterProps) {
   return (
     <Sonner
-      position="top-right"
+      position="bottom-center"
+      offset={120}
       richColors
       closeButton
       theme="light"

@@ -36,6 +36,7 @@ export function ABCXYZAnalyzer() {
   const { t } = useTranslation();
   const state = useGameStore((s) => s);
   const injectDemo = useGameStore((s) => s.injectDemoSales);
+  const markToolUsed = useGameStore((s) => s.markToolUsed);
   const [runs, setRuns] = useState(0);
 
   const result = useMemo(() => performABCXYZ(state), [state.salesHistory, runs]);
@@ -44,7 +45,7 @@ export function ABCXYZAnalyzer() {
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" onClick={() => setRuns((r) => r + 1)}>
+        <Button size="sm" onClick={() => { setRuns((r) => r + 1); markToolUsed('abcxyz'); }}>
           {t('tools.abcxyzUi.run')}
         </Button>
         {!enoughData && (

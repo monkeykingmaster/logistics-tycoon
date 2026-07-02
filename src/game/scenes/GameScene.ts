@@ -249,136 +249,276 @@ export class GameScene extends Phaser.Scene {
   }
 
   private drawRack(container: Phaser.GameObjects.Container, stored: number, total: number) {
-    // 1×2 footprint: occupies 1 tile wide (x dir) and 2 tiles deep (y dir).
-    // We render a parallelepiped centered on tile (0,0) but extending into y=1.
-    const g = this.add.graphics();
-
-    // Top deck — two-tile diamond
+    // 1×2 footprint, 3-level industrial pallet rack.
+    // Iso footprint corners (deck plane at y = 0):
+    //   top:    ( 0,   -h/2)
+    //   right:  ( w/2,  0)
+    //   bottom: ( 0,    h*1.5)
+    //   left:   (-w/2,  h)
     const w = TILE_WIDTH;
     const h = TILE_HEIGHT;
-    // Top deck corners (diamond covering 1×2 tiles in iso):
-    // top:    (0, -h/2)
-    // right:  (w/2,  0)
-    // bottom: (0,    h*1.5)  // because 1×2 deep
-    // left:   (-w/2, h)
-    const topDeck = [
-      { x: 0, y: -h / 2 },
-      { x: w / 2, y: 0 },
-      { x: 0, y: h * 1.5 },
-      { x: -w / 2, y: h },
+    const POST_COLOR = 0x3a2a18;
+    const FRAME_COLOR = 0x6b5538;
+    const DECK_COLOR = 0x8b6f47;
+    const DECK_EDGE = 0x4f3f2a;
+
+    // Pallet visual capacity = 12 slots (4 per level × 3 levels).
+    const PALLET_CAPACITY = 12;
+    const fillRatio = stored > 0 ? stored / Math.max(1, total) : 0;
+    const palletsToShow = Math.min(PALLET_CAPACITY, Math.round(fillRatio * PALLET_CAPACITY));
+
+    // Level heights (delta from ground, in iso y).
+    const LEVELS = [-h * 0.4, -h * 1.0, -h * 1.6]; // bottom shelf above ground, mid, top
+    const POST_TOP_Y = -h * 1.85;
+
+    // Footprint corners (where posts sit).
+    const corners = [
+      { x: 0, y: -h / 2 }, // top
+      { x: w / 2, y: 0 }, // right
+      { x: 0, y: h * 1.5 }, // bottom
+      { x: -w / 2, y: h }, // left
     ];
-    const liftY = -h; // visual rack height
 
-    // Left face (x: 0 → -w/2)
-    g.fillStyle(0x4f3f2a, 1);
-    g.beginPath();
-    g.moveTo(0, h * 1.5);
-    g.lineTo(-w / 2, h);
-    g.lineTo(-w / 2, h + liftY);
-    g.lineTo(0, h * 1.5 + liftY);
-    g.closePath();
-    g.fillPath();
-
-    // Right face
-    g.fillStyle(0x6b5538, 1);
-    g.beginPath();
-    g.moveTo(0, h * 1.5);
-    g.lineTo(w / 2, h);
-    g.lineTo(w / 2, h + liftY);
-    g.lineTo(0, h * 1.5 + liftY);
-    g.closePath();
-    g.fillPath();
-
-    // Top deck
-    g.fillStyle(0x8b6f47, 1);
-    g.beginPath();
-    g.moveTo(topDeck[0]!.x, topDeck[0]!.y + liftY);
-    for (let i = 1; i < topDeck.length; i++) {
-      g.lineTo(topDeck[i]!.x, topDeck[i]!.y + liftY);
+    // --- Vertical posts (4 corners) ---
+    const posts = this.add.graphics();
+    posts.lineStyle(3, POST_COLOR, 1);
+    for (const c of corners) {
+      posts.beginPath();
+      posts.moveTo(c.x, c.y);
+      posts.lineTo(c.x, c.y + POST_TOP_Y);
+      posts.strokePath();
     }
-    g.closePath();
-    g.fillPath();
+    // Front-edge posts get a slightly darker rectangle so they read as 3D.
+    posts.fillStyle(POST_COLOR, 1);
+    posts.fillRect(corners[1]!.x - 2, corners[1]!.y + POST_TOP_Y, 4, -POST_TOP_Y);
+    posts.fillRect(corners[2]!.x - 2, corners[2]!.y + POST_TOP_Y, 4, -POST_TOP_Y);
+    container.add(posts);
 
-    // Outline
-    g.lineStyle(1, 0x2b1d10, 0.6);
-    g.strokePath();
+    // --- Horizontal shelves ---
+    for (let lv = 0; lv < LEVELS.length; lv++) {
+      const liftY = LEVELS[lv]!;
+      const deck = this.add.graphics();
+      // Deck top (filled diamond)
+      deck.fillStyle(DECK_COLOR, 1);
+      deck.beginPath();
+      deck.moveTo(corners[0]!.x, corners[0]!.y + liftY);
+      deck.lineTo(corners[1]!.x, corners[1]!.y + liftY);
+      deck.lineTo(corners[2]!.x, corners[2]!.y + liftY);
+      deck.lineTo(corners[3]!.x, corners[3]!.y + liftY);
+      deck.closePath();
+      deck.fillPath();
+      // Deck front edge (slim band underneath)
+      const bandH = 3;
+      deck.fillStyle(DECK_EDGE, 1);
+      deck.fillRect(corners[3]!.x, corners[3]!.y + liftY, w, bandH);
+      deck.fillRect(corners[2]!.x, corners[2]!.y + liftY, w / 2, bandH);
+      // Outline
+      deck.lineStyle(1, DECK_EDGE, 0.8);
+      deck.beginPath();
+      deck.moveTo(corners[0]!.x, corners[0]!.y + liftY);
+      deck.lineTo(corners[1]!.x, corners[1]!.y + liftY);
+      deck.lineTo(corners[2]!.x, corners[2]!.y + liftY);
+      deck.lineTo(corners[3]!.x, corners[3]!.y + liftY);
+      deck.closePath();
+      deck.strokePath();
+      container.add(deck);
 
-    container.add(g);
+      // --- Cross brace on the back (decorative diagonal) ---
+      const brace = this.add.graphics();
+      brace.lineStyle(1, FRAME_COLOR, 0.55);
+      brace.beginPath();
+      brace.moveTo(corners[0]!.x, corners[0]!.y + liftY);
+      brace.lineTo(corners[3]!.x, corners[3]!.y + liftY - h * 0.15);
+      brace.moveTo(corners[1]!.x, corners[1]!.y + liftY);
+      brace.lineTo(corners[0]!.x, corners[0]!.y + liftY - h * 0.15);
+      brace.strokePath();
+      container.add(brace);
 
-    // Pallets on top: 4×5 grid, orange. Number = stored/total * 20.
-    const pallets = Math.round((stored / Math.max(1, total)) * 20);
-    if (pallets > 0) {
+      // --- Pallets on this level ---
+      const palletsPerLevel = 4;
+      const palletStart = lv * palletsPerLevel;
+      const palletEnd = Math.min(palletStart + palletsPerLevel, palletsToShow);
+      const palletsHere = palletEnd - palletStart;
+      if (palletsHere <= 0) continue;
+
       const palletGfx = this.add.graphics();
-      palletGfx.fillStyle(0xff8b3d, 1);
-      palletGfx.lineStyle(1, 0xb45a1a, 0.7);
-      // Layout: 5 cols across iso width, 4 rows across iso depth (×2 tiles).
-      const cols = 5;
-      const rows = 4;
-      const padX = w * 0.16;
-      const padY = h * 0.18;
-      const availW = w - padX * 2;
-      const availH = h * 2 - padY * 2;
-      const cellW = availW / cols;
-      const cellH = availH / rows;
-      for (let i = 0; i < pallets && i < cols * rows; i++) {
+      // 2 cols × 2 rows = 4 slots per level, iso-projected onto the deck plane
+      const cols = 2;
+      const rows = 2;
+      for (let i = 0; i < palletsHere; i++) {
         const c = i % cols;
         const r = Math.floor(i / cols);
-        // Iso-space placement: top deck spans diamond. We translate via uv→iso.
-        const u = (c + 0.5) / cols; // 0..1 along width
-        const v = (r + 0.5) / rows; // 0..1 along depth
-        // Map (u,v) to top diamond local coords
-        const lx = (u - 0.5) * w; // unused direct
-        const ly = -h / 2 + v * h * 2;
-        // Use iso skew: each unit u shifts (w/2, h/2 relative to depth), each v shifts (-w/2, h/2)
-        const isoX = (u - 0.5) * w - (v - 0.5) * 0; // simplified: pallets sit on diamond center axis
-        const isoY = ly + liftY;
-        palletGfx.fillRect(isoX - cellW * 0.35 + lx * 0, isoY - cellH * 0.35, cellW * 0.7, cellH * 0.65);
-        palletGfx.strokeRect(isoX - cellW * 0.35 + lx * 0, isoY - cellH * 0.35, cellW * 0.7, cellH * 0.65);
+        // (u,v) in [0..1] across the 1×2-tile deck
+        const u = (c + 0.5) / cols; // along width
+        const v = (r + 0.5) / rows; // along depth
+        // Convert (u,v) iso parameters into local coords.
+        // The deck axes are:
+        //   u-axis (width):  from left (-w/2, h) → right (w/2, 0)   → delta (w, -h)
+        //   v-axis (depth):  from top  (0,-h/2) → bottom (0, h*1.5) → delta (0, 2h)
+        const ux = w * (u - 0.5);
+        const uy = -h * (u - 0.5);
+        const vy = 2 * h * (v - 0.5);
+        const px = ux + 0; // v has no x component
+        const py = uy + vy + liftY - 6; // sit a few px above deck so we see depth
+        // Pallet box
+        const pw = w * 0.28;
+        const ph = h * 0.55;
+        // Pallet body (orange brick)
+        palletGfx.fillStyle(0xff8b3d, 1);
+        palletGfx.fillRect(px - pw / 2, py - ph + 2, pw, ph);
+        // Pallet wood slats (3 dark stripes)
+        palletGfx.fillStyle(0x6b5538, 1);
+        const slatH = 2;
+        palletGfx.fillRect(px - pw / 2, py + 2 - slatH, pw, slatH);
+        palletGfx.fillRect(px - pw / 2, py + 2 - ph * 0.45, pw, slatH);
+        palletGfx.fillRect(px - pw / 2, py + 2 - ph + 1, pw, slatH);
+        // Outline
+        palletGfx.lineStyle(1, 0xb45a1a, 0.7);
+        palletGfx.strokeRect(px - pw / 2, py - ph + 2, pw, ph);
       }
       container.add(palletGfx);
     }
   }
 
   private drawDock(container: Phaser.GameObjects.Container) {
-    // 2×2 footprint
+    // 2×2 loading bay. Diamond corners (deck plane at y=0):
+    //   top:    ( 0,   -h/2)
+    //   right:  ( w,    h/2)
+    //   bottom: ( 0,    h*1.5)
+    //   left:   (-w,    h/2)
     const w = TILE_WIDTH;
     const h = TILE_HEIGHT;
-    // Diamond covering 2×2 in iso:
-    // top:    (0, -h/2)
-    // right:  (w, h/2)
-    // bottom: (0, h*1.5)
-    // left:   (-w, h/2)
-    const g = this.add.graphics();
-    g.fillStyle(0x404040, 1);
-    g.beginPath();
-    g.moveTo(0, -h / 2);
-    g.lineTo(w, h / 2);
-    g.lineTo(0, h * 1.5);
-    g.lineTo(-w, h / 2);
-    g.closePath();
-    g.fillPath();
-    g.lineStyle(2, 0x000000, 0.5);
-    g.strokePath();
+    const DECK_DARK = 0x2f2f2f;
+    const DECK_LIGHT = 0x4a4a4a;
+    const STRIPE = 0xffd166;
+    const RAMP = 0x6b6b6b;
+    const WALL = 0x8d6e63;
+    const BUMPER = 0xd97706;
 
-    // Yellow edge stripes along left & right edges
-    g.lineStyle(4, 0xffd166, 1);
-    g.beginPath();
-    g.moveTo(0, -h / 2 + 6);
-    g.lineTo(w - 6, h / 2);
-    g.moveTo(0, -h / 2 + 6);
-    g.lineTo(-w + 6, h / 2);
-    g.strokePath();
+    // --- Concrete deck ---
+    const deck = this.add.graphics();
+    deck.fillStyle(DECK_DARK, 1);
+    deck.beginPath();
+    deck.moveTo(0, -h / 2);
+    deck.lineTo(w, h / 2);
+    deck.lineTo(0, h * 1.5);
+    deck.lineTo(-w, h / 2);
+    deck.closePath();
+    deck.fillPath();
+    // Inner lighter rim (chamfered concrete look)
+    deck.fillStyle(DECK_LIGHT, 0.5);
+    deck.beginPath();
+    deck.moveTo(0, -h / 2 + 6);
+    deck.lineTo(w - 12, h / 2);
+    deck.lineTo(0, h * 1.5 - 6);
+    deck.lineTo(-w + 12, h / 2);
+    deck.closePath();
+    deck.fillPath();
+    // Outline
+    deck.lineStyle(2, 0x000000, 0.55);
+    deck.beginPath();
+    deck.moveTo(0, -h / 2);
+    deck.lineTo(w, h / 2);
+    deck.lineTo(0, h * 1.5);
+    deck.lineTo(-w, h / 2);
+    deck.closePath();
+    deck.strokePath();
+    container.add(deck);
 
-    // Arrow indicating inbound
-    g.fillStyle(0xffd166, 1);
-    g.beginPath();
-    g.moveTo(0, h * 0.35);
-    g.lineTo(-12, h * 0.65);
-    g.lineTo(12, h * 0.65);
-    g.closePath();
-    g.fillPath();
+    // --- Back wall (the building wall behind the bay) ---
+    const wall = this.add.graphics();
+    const wallH = h * 0.7;
+    wall.fillStyle(WALL, 1);
+    wall.beginPath();
+    wall.moveTo(0, -h / 2);
+    wall.lineTo(-w, h / 2);
+    wall.lineTo(-w, h / 2 - wallH);
+    wall.lineTo(0, -h / 2 - wallH);
+    wall.closePath();
+    wall.fillPath();
+    // Roller-door panels (vertical lines)
+    wall.lineStyle(1, 0x000000, 0.35);
+    const doorPanels = 5;
+    for (let i = 1; i < doorPanels; i++) {
+      const t = i / doorPanels;
+      const sx = 0 - w * t;
+      const sy = -h / 2 + h * t;
+      wall.beginPath();
+      wall.moveTo(sx, sy);
+      wall.lineTo(sx, sy - wallH);
+      wall.strokePath();
+    }
+    // Door horizontal section line
+    wall.lineStyle(1.5, 0x000000, 0.5);
+    wall.beginPath();
+    wall.moveTo(0, -h / 2 - wallH * 0.35);
+    wall.lineTo(-w, h / 2 - wallH * 0.35);
+    wall.strokePath();
+    container.add(wall);
 
-    container.add(g);
+    // --- Outside ramp/apron (the side trucks approach from) ---
+    const ramp = this.add.graphics();
+    ramp.fillStyle(RAMP, 0.85);
+    ramp.beginPath();
+    ramp.moveTo(0, h * 1.5);
+    ramp.lineTo(w, h / 2);
+    ramp.lineTo(w + 12, h / 2 + 6);
+    ramp.lineTo(12, h * 1.5 + 6);
+    ramp.closePath();
+    ramp.fillPath();
+    ramp.lineStyle(1, 0x000000, 0.4);
+    ramp.strokePath();
+    container.add(ramp);
+
+    // --- Yellow safety stripes along the loading edge (front, between deck and ramp) ---
+    const stripes = this.add.graphics();
+    stripes.lineStyle(4, STRIPE, 1);
+    stripes.beginPath();
+    stripes.moveTo(w, h / 2);
+    stripes.lineTo(0, h * 1.5);
+    stripes.strokePath();
+    // Dashed chevrons inside
+    stripes.lineStyle(2, STRIPE, 0.9);
+    const dashes = 6;
+    for (let i = 0; i < dashes; i++) {
+      const t1 = i / dashes;
+      const t2 = (i + 0.5) / dashes;
+      const x1 = w + (0 - w) * t1;
+      const y1 = h / 2 + (h * 1.5 - h / 2) * t1;
+      const x2 = w + (0 - w) * t2;
+      const y2 = h / 2 + (h * 1.5 - h / 2) * t2;
+      stripes.beginPath();
+      stripes.moveTo(x1 - 6, y1 - 3);
+      stripes.lineTo(x2 - 6, y2 - 3);
+      stripes.strokePath();
+    }
+    container.add(stripes);
+
+    // --- Two orange rubber bumpers on the front face ---
+    const bumpers = this.add.graphics();
+    bumpers.fillStyle(BUMPER, 1);
+    bumpers.lineStyle(1, 0x6b2c00, 0.7);
+    // Bumper 1 — closer to right edge
+    const b1x = w * 0.55;
+    const b1y = h * 0.7;
+    bumpers.fillRect(b1x, b1y, 8, 6);
+    bumpers.strokeRect(b1x, b1y, 8, 6);
+    const b2x = w * 0.15;
+    const b2y = h * 1.05;
+    bumpers.fillRect(b2x, b2y, 8, 6);
+    bumpers.strokeRect(b2x, b2y, 8, 6);
+    container.add(bumpers);
+
+    // --- Inbound arrow (truck direction indicator) ---
+    const arrow = this.add.graphics();
+    arrow.fillStyle(STRIPE, 1);
+    arrow.beginPath();
+    arrow.moveTo(w * 0.55, h * 0.45);
+    arrow.lineTo(w * 0.75, h * 0.65);
+    arrow.lineTo(w * 0.55, h * 0.85);
+    arrow.closePath();
+    arrow.fillPath();
+    container.add(arrow);
   }
 
   private drawDiamond(

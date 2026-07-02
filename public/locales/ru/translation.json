@@ -27,11 +27,80 @@
     "balance": "Баланс",
     "valuation": "Стоимость компании",
     "target": "Цель: {{amount}}",
-    "menu": "Меню"
+    "menu": "Меню",
+    "cycleWarehouse": "Переключить активный склад",
+    "warehouseOnly": "Активный склад",
+    "reputation": "Репутация",
+    "reputationTooltip": "Изменение за 7 дней: {{delta}}",
+    "alertsTooltip": "Открыть алерты ({{count}})"
+  },
+  "quests": {
+    "title": "🎯 Квесты",
+    "claim": "Забрать",
+    "readyForDemand": {
+      "title": "Готов к спросу",
+      "desc": "Накопи 50+ любого товара на складе"
+    },
+    "firstContract": {
+      "title": "Первая продажа",
+      "desc": "Выполни любой контракт"
+    },
+    "secondWarehouse": {
+      "title": "Расширение",
+      "desc": "Открой склад во втором городе"
+    },
+    "premiumContract": {
+      "title": "Премиум-класс",
+      "desc": "Выполни премиум-контракт (rep > 75)"
+    },
+    "survive6m": {
+      "title": "Полгода в игре",
+      "desc": "Дожить до 6-го месяца"
+    },
+    "valuation20m": {
+      "title": "20 миллионов",
+      "desc": "Стоимость компании ≥ 20 млн ₽"
+    },
+    "toast": {
+      "claimed": "Квест выполнен: $t({{title}}) · +{{amount}} ₽"
+    }
+  },
+  "forecaster": {
+    "title": "Что закупить",
+    "toProcurement": "В Закупки →",
+    "empty": "Запасы под спрос ОК",
+    "deficit": "{{stock}} / {{target}} ед."
+  },
+  "legend": {
+    "title": "Что есть что на складе",
+    "rack": "Стеллаж",
+    "rackHint": "= ёмкость. {{count}} шт × 20 паллет = {{total}}. Не хватит — штраф за переполнение.",
+    "dock": "Док",
+    "dockHint": "= пропускная способность. {{count}} док(а/ов): 1 фура за 12 ч; больше — очередь.",
+    "zones": "Зоны A/B/C",
+    "zonesHint": "= скидка −2% за клетку на доставку товаров своей категории (потолок −20%)."
+  },
+  "feed": {
+    "contractsDueSoon": "Контрактов сгорают: {{count}}",
+    "ssLow": "Остаток ниже SS: {{count}}",
+    "noDriver": "Нет водителей — рейсы заблокированы",
+    "vehicleBroken": "Транспорт в плохом состоянии: {{count}}",
+    "eventsActive": "Активных эффектов: {{count}}"
+  },
+  "alerts": {
+    "title": "Алерты",
+    "empty": "Всё в порядке — алертов нет.",
+    "belowSS": "Остаток {{qty}} ед. ниже страхового запаса {{ss}} (дефицит {{deficit}}).",
+    "toProcurement": "В Закупки",
+    "toast": {
+      "belowSS": "{{count}} новых алертов: остаток ниже страхового запаса"
+    }
   },
   "speed": {
     "pause": "Пауза",
     "pauseShort": "II",
+    "slow": "Медленная",
+    "slowShort": "×0.5",
     "normal": "Нормальная",
     "normalShort": "×1",
     "fast": "Ускоренная",
@@ -132,7 +201,8 @@
       "delivered": "{{description}} доставлен: {{from}} → {{to}}",
       "modeUnavailable": "Этот режим недоступен на маршруте",
       "overCapacity": "Превышена вместимость (макс {{max}} т)",
-      "notEnoughCash": "Недостаточно средств на отправку"
+      "notEnoughCash": "Недостаточно средств на отправку",
+      "noDriver": "Нет свободных водителей. Наймите ещё в Сотрудниках."
     }
   },
   "risk": {
@@ -144,8 +214,84 @@
     "procurement": "🛒 Закупки",
     "contracts": "📋 Контракты",
     "inventory": "📦 Инвентарь",
+    "hr": "👥 Сотрудники",
+    "fleet": "🚛 Парк",
     "tools": "📐 Инструменты",
     "randomEvent": "🎲 Случайное событие"
+  },
+  "fleet": {
+    "title": "Транспортный парк",
+    "summary": "{{count}} ед. в парке · оценка {{value}}",
+    "type": {
+      "truck": "Фура",
+      "rail": "Ж/д вагон",
+      "sea": "Морской контейнер"
+    },
+    "status": {
+      "idle": "Готова к рейсу",
+      "enroute": "В рейсе",
+      "maintenance": "В ремонте"
+    },
+    "capacity": "Вместимость: {{tons}} т",
+    "price": "Цена: {{price}}",
+    "buy": "Купить",
+    "sell": "Продать",
+    "sellTooltip": "Возврат: {{refund}}",
+    "repair": "Ремонт",
+    "repairTooltip": "Стоимость ремонта: {{cost}}",
+    "list": "Текущий парк",
+    "empty": "Парк пуст — купите хотя бы одну фуру",
+    "col": {
+      "type": "Тип",
+      "capacity": "Вместимость",
+      "condition": "Состояние",
+      "status": "Статус",
+      "actions": ""
+    },
+    "toast": {
+      "purchased": "Куплено: $t({{type}})",
+      "sold": "Продано: $t({{type}}) · возврат {{refund}}",
+      "busy": "Транспорт в рейсе — действие сейчас невозможно",
+      "noVehicle": "Нет свободного транспорта типа $t({{type}}). Купите в Парке.",
+      "notEnoughCash": "Недостаточно денег для покупки (нужно {{price}})",
+      "repaired": "Отремонтирован: $t({{type}}) · −{{cost}}",
+      "repairNotEnoughCash": "Недостаточно денег для ремонта (нужно {{cost}})",
+      "breakdown": "Поломка в пути: задержка {{hours}} ч, ремонт −{{cost}}"
+    }
+  },
+  "hr": {
+    "title": "Сотрудники",
+    "summary": "{{count}} в штате · ФОТ {{salary}}/мес · водители: свободных {{free}} из {{total}}",
+    "role": {
+      "loader": "Грузчик",
+      "driver": "Водитель",
+      "manager": "Менеджер",
+      "analyst": "Аналитик"
+    },
+    "desc": {
+      "loader": "Снижает штраф за переполнение склада",
+      "driver": "Обязателен для отправки грузов в города",
+      "manager": "+1 день к дедлайну новых контрактов",
+      "analyst": "Открывает EOQ-подсказки в Закупках"
+    },
+    "salaryLine": "Зарплата: {{salary}}/мес",
+    "feeLine": "Найм: {{fee}}",
+    "hire": "Нанять",
+    "fire": "Уволить",
+    "empty": "В штате пока никого нет",
+    "list": "Текущий штат",
+    "col": {
+      "name": "Имя",
+      "role": "Роль",
+      "salary": "ЗП/мес",
+      "actions": ""
+    },
+    "toast": {
+      "hired": "В штат принят: $t({{role}}) — {{name}}",
+      "fired": "Уволен: {{name}}",
+      "notEnoughCash": "Недостаточно денег для найма (нужно {{fee}})",
+      "driverBusy": "Водитель занят рейсом — увольнение невозможно"
+    }
   },
   "event": {
     "title": "Событие",
@@ -162,7 +308,8 @@
       "expired": "Эффект завершён",
       "cost": "Списано {{amount}}",
       "revenue": "Получено +{{amount}}",
-      "supplierAffected": "Поставщик {{supplier}} затронут событием"
+      "supplierAffected": "Поставщик {{supplier}} затронут событием",
+      "demandSpikeApplied": "Спрос подскочил ×{{multiplier}}: {{count}} активных контрактов обновлены"
     }
   },
   "effectsBadge": {
@@ -178,6 +325,7 @@
     "common": {
       "product": "Товар",
       "supplier": "Поставщик",
+      "warehouse": "Склад",
       "compute": "Рассчитать",
       "autoFill": "Автоподстановка",
       "showSteps": "Показать решение",
@@ -222,9 +370,21 @@
     "order": "Заказать",
     "summary": "{{total}} • {{tons}} т • {{pallets}} паллет • прибытие ~{{date}}",
     "category": "Категория",
+    "eoqHint": "EOQ рекомендует: {{qty}} ед. (нажми, чтобы применить)",
+    "priority": "Приоритет A",
+    "contractNeed": "Под контракт ×{{qty}}",
+    "lockedHint": "Ещё {{count}} поставщиков откроются позднее (доступны с {{month}}-го месяца).",
+    "effect": {
+      "delay": "Задержка +{{days}} дн",
+      "reliability": "Надёжность −{{pct}}%",
+      "priceAll": "Цены +{{pct}}% (все)",
+      "priceSupplier": "Цены +{{pct}}%"
+    },
     "toast": {
       "placed": "Заказ оформлен: {{product}} × {{qty}} от {{supplier}}",
       "delayed": "Задержка поставки: {{supplier}} опаздывает на {{hours}} ч",
+      "dockQueue": "Доки заняты — поставка задержится на {{hours}} ч (постройте больше доков)",
+      "eoqGate": "Для заказов ≥{{threshold}} ед. сначала откройте EOQ-калькулятор (Инструменты → EOQ)",
       "routeBlocked": "Маршрут заблокирован событием — закупка невозможна",
       "delivered": "Поставка прибыла: {{description}}",
       "notEnoughCash": "Недостаточно средств на закупку",
@@ -242,6 +402,23 @@
     "accept": "Принять",
     "fulfill": "Выполнить",
     "cancel": "Отказаться",
+    "confirmCancelOfferedTitle": "Отказаться от предложения?",
+    "confirmCancelOffered": "Контракт исчезнет из списка. Репутация: {{rep}}.",
+    "confirmCancelAcceptedTitle": "Расторгнуть принятый контракт?",
+    "confirmCancelAccepted": "Штраф: {{penalty}}. Репутация: {{rep}}.",
+    "confirmCancelAction": "Подтвердить",
+    "premium": "Премиум",
+    "urgent": "Срочный",
+    "onboarding": "Стартовый",
+    "feasibility": {
+      "haveStock": "Хватит запаса",
+      "canBuy": "Можно успеть закупить",
+      "mustStock": "Не успеешь — нужен запас",
+      "noSupplier": "Нет поставщика — нужен запас",
+      "stockNeed": "{{stock}} / {{need}} ед.",
+      "supplierLead": "Поставщик {{lead}} дн, дедлайн {{deadline}} дн",
+      "noSupplierShort": "Дедлайн {{deadline}} дн"
+    },
     "deadline": "Срок до: {{date}}",
     "acceptIn": "Принять до: {{date}}",
     "deliveryFrom": "Откуда отправить",
@@ -273,6 +450,8 @@
     "col": {
       "product": "Товар",
       "qty": "Кол-во",
+      "demand": "μ ± σ /дн",
+      "ss": "SS",
       "pallets": "Паллет",
       "avgPrice": "Средн. закупка",
       "value": "Стоимость"
@@ -322,7 +501,27 @@
       "cantPlace": "Здесь нельзя строить",
       "notEnoughCash": "Недостаточно средств",
       "enterBuild": "Режим строительства",
-      "exitBuild": "Возврат к игре"
+      "exitBuild": "Возврат к игре",
+      "alreadyExists": "В этом городе уже есть ваш склад",
+      "notEnoughOpen": "Недостаточно денег для открытия (нужно {{cost}})",
+      "opened": "Открыт: {{name}} · −{{cost}}",
+      "zoneBonus": "Зона {{category}}: скидка −{{pct}}% на доставку (сэкономлено {{saved}} ₽)"
+    },
+    "openHere": "Открыть склад здесь",
+    "alreadyHere": "✓ Ваш склад в этом городе",
+    "openBtn": "🏗 Открыть · {{cost}}",
+    "pallets": "паллет",
+    "mo": "мес",
+    "preset": {
+      "small": {
+        "name": "Малый"
+      },
+      "medium": {
+        "name": "Средний"
+      },
+      "large": {
+        "name": "Большой"
+      }
     }
   },
   "game": {

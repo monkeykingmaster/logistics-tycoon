@@ -93,6 +93,25 @@ export function performABCXYZ(state: GameState): ABCXYZResult {
   return { productAnalysis, matrix, dataPoints: state.salesHistory.length };
 }
 
+/** Lightweight ABC lookup. Falls back to the product's predefined category
+ *  when there isn't enough sales history to compute a real Pareto split. */
+export function computeABCMap(state: GameState): Map<string, ABC> {
+  const out = new Map<string, ABC>();
+  if (state.salesHistory.length < 5) return out;
+  const byProduct = new Map<string, number>();
+  for (const s of state.salesHistory) {
+    byProduct.set(s.productId, (byProduct.get(s.productId) ?? 0) + s.revenue);
+  }
+  const sorted = [...byProduct.entries()].sort((a, b) => b[1] - a[1]);
+  const total = sorted.reduce((sum, [, v]) => sum + v, 0) || 1;
+  let cumulative = 0;
+  for (const [pid, rev] of sorted) {
+    cumulative += rev / total;
+    out.set(pid, cumulative <= 0.8 ? 'A' : cumulative <= 0.95 ? 'B' : 'C');
+  }
+  return out;
+}
+
 /** Demo data: 30 days × all 30 products, random sales spread. */
 export function buildDemoSalesHistory(currentDate: Date): Array<{
   date: string;

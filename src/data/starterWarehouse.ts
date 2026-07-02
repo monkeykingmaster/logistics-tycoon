@@ -29,11 +29,11 @@ export function createStarterWarehouse(): Warehouse {
     rack(3, 9),
     rack(5, 3),
     rack(5, 6),
-    // 1 dock — bottom-right (2x2 footprint starting at 17,12)
+    // 1 dock — bottom-right border (2x2 footprint touching y=14 border row)
     {
       id: nanoid(8),
       type: 'dock',
-      position: { x: 17, y: 12 },
+      position: { x: 17, y: 13 },
       rotation: 0,
     },
   ];

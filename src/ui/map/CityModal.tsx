@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGameStore } from '@/store/gameStore';
 import {
@@ -13,12 +14,20 @@ import { Badge } from '@/ui/components/badge';
 import { findCity, CITIES } from '@/data/cities';
 import { findRoute, routesFromCity } from '@/data/routes';
 import { haversineDistance, calculateRoadDistance } from '@/core/routing/distance';
+import { WAREHOUSE_PRESETS, type WarehousePreset } from '@/data/warehousePresets';
+import { formatMoney } from '@/lib/format';
 
 export function CityModal() {
   const { t } = useTranslation();
   const cityId = useGameStore((s) => s.selectedCityId);
   const close = useGameStore((s) => s.closeCityModal);
   const openRoute = useGameStore((s) => s.openRouteModal);
+  const hasWarehouseHere = useGameStore((s) =>
+    cityId ? s.warehouses.some((w) => w.city === cityId) : false,
+  );
+  const cash = useGameStore((s) => s.cash);
+  const openWh = useGameStore((s) => s.openWarehouse);
+  const [preset, setPreset] = useState<WarehousePreset>('medium');
 
   if (!cityId) return null;
   const city = findCity(cityId);
@@ -72,6 +81,70 @@ export function CityModal() {
                 {city.hasPort ? t('city.hasPort') : t('city.noPort')}
               </Badge>
             </div>
+          </div>
+
+          <div className="mt-3 rounded-lg border-2 border-brand-orange/30 bg-brand-orange/5 p-3">
+            <div className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-brand-orange">
+              🏗 {t('warehouse.openHere')}
+            </div>
+            {hasWarehouseHere ? (
+              <Badge variant="secondary" className="bg-brand-green/15 text-brand-green">
+                {t('warehouse.alreadyHere')}
+              </Badge>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <div
+                  role="radiogroup"
+                  aria-label={t('warehouse.openHere')}
+                  className="grid grid-cols-3 gap-2"
+                >
+                  {(['small', 'medium', 'large'] as WarehousePreset[]).map((p) => {
+                    const def = WAREHOUSE_PRESETS[p];
+                    const selected = preset === p;
+                    return (
+                      <button
+                        key={p}
+                        type="button"
+                        role="radio"
+                        aria-checked={selected}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          setPreset(p);
+                        }}
+                        className={`rounded-lg border-2 px-2 py-2 text-center text-xs transition ${
+                          selected
+                            ? 'border-brand-orange bg-white text-brand-blue shadow-sm'
+                            : 'border-brand-blue/15 bg-white/60 text-brand-blue/70 hover:border-brand-orange/40 hover:bg-white'
+                        }`}
+                      >
+                        <div className="font-bold">
+                          {t(`warehouse.preset.${p}.name`)}
+                        </div>
+                        <div className="mt-0.5 text-[10px] text-brand-blue/60">
+                          {def.capacityHint} {t('warehouse.pallets')}
+                        </div>
+                        <div className="text-[10px] text-brand-blue/60">
+                          {formatMoney(def.monthlyRent)}/{t('warehouse.mo')}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+                <Button
+                  size="sm"
+                  disabled={cash < WAREHOUSE_PRESETS[preset].openingCost}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    openWh(cityId, preset);
+                  }}
+                  className="bg-brand-orange hover:bg-brand-orange/90"
+                >
+                  {t('warehouse.openBtn', { cost: formatMoney(WAREHOUSE_PRESETS[preset].openingCost) })}
+                </Button>
+              </div>
+            )}
           </div>
 
           <div className="pt-2">

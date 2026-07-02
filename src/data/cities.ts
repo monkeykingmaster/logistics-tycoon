@@ -1,6 +1,12 @@
 import type { CityNode } from '@/core/types';
+import { latLonToMap } from '@/core/routing/mapProjection';
 
-export const CITIES: CityNode[] = [
+// City pixel positions are computed from real (lat, lon) via the same EDCP
+// projection the background SVG uses — see mapProjection.ts. Single source of
+// truth: edit lat/lon, the dot moves accordingly.
+type CityDef = Omit<CityNode, 'mapX' | 'mapY'>;
+
+const CITY_DEFS: CityDef[] = [
   {
     id: 'moscow',
     name: 'Москва',
@@ -98,6 +104,11 @@ export const CITIES: CityNode[] = [
     isPlayerHub: false,
   },
 ];
+
+export const CITIES: CityNode[] = CITY_DEFS.map((c) => {
+  const { x, y } = latLonToMap(c.lat, c.lon);
+  return { ...c, mapX: x, mapY: y };
+});
 
 export function findCity(id: string): CityNode | undefined {
   return CITIES.find((c) => c.id === id);

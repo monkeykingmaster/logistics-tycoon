@@ -1,4 +1,6 @@
-import type { GameState, Product } from '@/core/types';
+import { nanoid } from 'nanoid';
+import type { Alert, GameState, Product } from '@/core/types';
+import { getProduct } from '@/data/products';
 
 export const Z_VALUES: Record<number, number> = {
   85: 1.04,
@@ -75,4 +77,53 @@ export function estimateDailyDemandStdDev(
   const variance =
     values.reduce((a, b) => a + (b - mean) ** 2, 0) / values.length;
   return Math.sqrt(variance);
+}
+
+/** Assumed lead-time for the alert watchdog. Avg supplier leadTimeDays sits
+ *  at 5–7 days; 7 errs on the conservative side so SS isn't undershot. */
+const WATCHDOG_LEAD_DAYS = 7;
+const WATCHDOG_SERVICE_LEVEL = 95;
+/** Only flag products that were sold in the last N days — avoids alerting
+ *  on dormant SKUs where SS would be 0 anyway. */
+const ACTIVITY_WINDOW_DAYS = 30;
+
+/**
+ * Walk the active warehouse(s) and surface alerts for any SKU whose stock is
+ * below its safety stock. Runs at most once a day from the store's tick.
+ */
+export function computeBelowSSAlerts(state: GameState, detectedAt: Date): Alert[] {
+  const out: Alert[] = [];
+  const nowMs = state.gameDate.getTime();
+  const windowStart = nowMs - ACTIVITY_WINDOW_DAYS * 24 * 60 * 60 * 1000;
+  const activeProductIds = new Set<string>();
+  for (const s of state.salesHistory) {
+    const t = new Date(s.date).getTime();
+    if (t >= windowStart && t <= nowMs) activeProductIds.add(s.productId);
+  }
+  if (activeProductIds.size === 0) return out;
+
+  for (const wh of state.warehouses) {
+    for (const productId of activeProductIds) {
+      const product: Product | undefined = getProduct(productId);
+      if (!product) continue;
+      const inventory = wh.inventory.find((i) => i.productId === productId);
+      const currentQty = inventory?.quantity ?? 0;
+      const sigma = estimateDailyDemandStdDev(state, product, ACTIVITY_WINDOW_DAYS);
+      if (sigma <= 0) continue;
+      const ss = calculateSafetyStock(WATCHDOG_SERVICE_LEVEL, sigma, WATCHDOG_LEAD_DAYS);
+      if (ss.safetyStock <= 0) continue;
+      if (currentQty < ss.safetyStock) {
+        out.push({
+          id: nanoid(8),
+          kind: 'belowSS',
+          detectedAt: detectedAt.toISOString(),
+          productId,
+          warehouseId: wh.id,
+          currentQty,
+          recommendedSS: ss.safetyStock,
+        });
+      }
+    }
+  }
+  return out;
 }

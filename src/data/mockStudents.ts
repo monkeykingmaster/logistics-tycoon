@@ -239,9 +239,17 @@ function generateSession(
     errorLog.push(generateError(rng, perf, intRange(rng, 5, 30 * monthsPlayed)));
   }
 
-  // Session date: spread across last 60 days of "course"
-  const date = new Date(enrollDate);
-  date.setDate(date.getDate() + 30 + sessionIndex * Math.floor(60 / totalSessions) + intRange(rng, 0, 5));
+  // Session date relative to NOW: clustered in the last 30 days, with the
+  // most recent session typically falling in the last 7 days so the
+  // "sessions this week" dashboard metric is non-zero on first paint.
+  void enrollDate;
+  const now = new Date();
+  const daysAgo = totalSessions > 0
+    ? Math.max(0, Math.round(30 * (1 - (sessionIndex + 1) / totalSessions)) + intRange(rng, 0, 3))
+    : 0;
+  const date = new Date(now);
+  date.setDate(date.getDate() - daysAgo);
+  date.setHours(intRange(rng, 9, 20), intRange(rng, 0, 59), 0, 0);
 
   return {
     id: `sess-${sessionIndex}-${Math.floor(rng() * 1e9)}`,

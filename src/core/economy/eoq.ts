@@ -55,11 +55,15 @@ function daysBetween(aIso: string, bIso: string): number {
  * - D: extrapolate last 90 days of sales for this product to a year.
  * - S: truck fixed cost (placeholder for per-order overhead).
  * - H: share of yearly warehouse rent per stored unit.
+ *
+ * `warehouseId` selects which warehouse's rent / capacity feeds H. Defaults
+ * to the active warehouse, falling back to warehouses[0] for legacy callers.
  */
 export function estimateEOQInputsForProduct(
   state: GameState,
   product: Product,
   _supplier: Supplier,
+  warehouseId?: string,
 ): EOQInputs {
   const now = state.gameDate.toISOString();
   const recent = state.salesHistory.filter(
@@ -69,7 +73,9 @@ export function estimateEOQInputsForProduct(
   const annualDemand = Math.max(1, totalRecent * (365 / 90));
 
   const orderingCost = TRANSPORT_MODES.truck.fixedCost; // 5 000 ₽
-  const warehouse = state.warehouses[0];
+  const targetId = warehouseId ?? state.activeWarehouseId;
+  const warehouse =
+    state.warehouses.find((w) => w.id === targetId) ?? state.warehouses[0];
   // Rent share per unit per year
   let rentSharePerUnit = 1;
   if (warehouse) {

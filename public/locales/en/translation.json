@@ -27,11 +27,80 @@
     "balance": "Balance",
     "valuation": "Company value",
     "target": "Target: {{amount}}",
-    "menu": "Menu"
+    "menu": "Menu",
+    "cycleWarehouse": "Switch active warehouse",
+    "warehouseOnly": "Active warehouse",
+    "reputation": "Reputation",
+    "reputationTooltip": "Change over last 7 days: {{delta}}",
+    "alertsTooltip": "Open alerts ({{count}})"
+  },
+  "quests": {
+    "title": "🎯 Quests",
+    "claim": "Claim",
+    "readyForDemand": {
+      "title": "Ready for demand",
+      "desc": "Stockpile 50+ of any product"
+    },
+    "firstContract": {
+      "title": "First sale",
+      "desc": "Complete any contract"
+    },
+    "secondWarehouse": {
+      "title": "Expansion",
+      "desc": "Open a warehouse in a second city"
+    },
+    "premiumContract": {
+      "title": "Premium league",
+      "desc": "Complete a premium contract (rep > 75)"
+    },
+    "survive6m": {
+      "title": "Half a year",
+      "desc": "Survive to month 6"
+    },
+    "valuation20m": {
+      "title": "20 million",
+      "desc": "Company valuation ≥ 20M ₽"
+    },
+    "toast": {
+      "claimed": "Quest completed: $t({{title}}) · +{{amount}} ₽"
+    }
+  },
+  "forecaster": {
+    "title": "What to stock",
+    "toProcurement": "To Procurement →",
+    "empty": "Stock vs demand OK",
+    "deficit": "{{stock}} / {{target}} units"
+  },
+  "legend": {
+    "title": "What does what here",
+    "rack": "Rack",
+    "rackHint": "= capacity. {{count}} × 20 pallets = {{total}}. Overflow = daily fine.",
+    "dock": "Dock",
+    "dockHint": "= throughput. {{count}} dock(s): 1 truck per 12h; more = queue.",
+    "zones": "Zones A/B/C",
+    "zonesHint": "= −2% shipping per tile for matching category (cap −20%)."
+  },
+  "feed": {
+    "contractsDueSoon": "Contracts due: {{count}}",
+    "ssLow": "Stock below SS: {{count}}",
+    "noDriver": "No drivers — outbound blocked",
+    "vehicleBroken": "Vehicles in poor shape: {{count}}",
+    "eventsActive": "Active effects: {{count}}"
+  },
+  "alerts": {
+    "title": "Alerts",
+    "empty": "All clear — no alerts.",
+    "belowSS": "{{qty}} on hand, below safety stock {{ss}} (deficit {{deficit}}).",
+    "toProcurement": "Go to Procurement",
+    "toast": {
+      "belowSS": "{{count}} new alerts: stock below safety level"
+    }
   },
   "speed": {
     "pause": "Pause",
     "pauseShort": "II",
+    "slow": "Slow",
+    "slowShort": "×0.5",
     "normal": "Normal",
     "normalShort": "×1",
     "fast": "Fast",
@@ -132,7 +201,8 @@
       "delivered": "{{description}} delivered: {{from}} → {{to}}",
       "modeUnavailable": "This mode is not available on the route",
       "overCapacity": "Capacity exceeded (max {{max}} t)",
-      "notEnoughCash": "Not enough cash for dispatch"
+      "notEnoughCash": "Not enough cash for dispatch",
+      "noDriver": "No free drivers. Hire more in HR."
     }
   },
   "risk": {
@@ -144,8 +214,84 @@
     "procurement": "🛒 Procurement",
     "contracts": "📋 Contracts",
     "inventory": "📦 Inventory",
+    "hr": "👥 HR",
+    "fleet": "🚛 Fleet",
     "tools": "📐 Tools",
     "randomEvent": "🎲 Random event"
+  },
+  "fleet": {
+    "title": "Vehicle fleet",
+    "summary": "{{count}} units · value {{value}}",
+    "type": {
+      "truck": "Truck",
+      "rail": "Rail car",
+      "sea": "Sea container"
+    },
+    "status": {
+      "idle": "Idle",
+      "enroute": "En route",
+      "maintenance": "In maintenance"
+    },
+    "capacity": "Capacity: {{tons}} t",
+    "price": "Price: {{price}}",
+    "buy": "Buy",
+    "sell": "Sell",
+    "sellTooltip": "Refund: {{refund}}",
+    "repair": "Repair",
+    "repairTooltip": "Repair cost: {{cost}}",
+    "list": "Current fleet",
+    "empty": "No vehicles — buy at least one truck",
+    "col": {
+      "type": "Type",
+      "capacity": "Capacity",
+      "condition": "Condition",
+      "status": "Status",
+      "actions": ""
+    },
+    "toast": {
+      "purchased": "Purchased: $t({{type}})",
+      "sold": "Sold: $t({{type}}) · refund {{refund}}",
+      "busy": "Vehicle is on a route — cannot act now",
+      "noVehicle": "No free $t({{type}}). Buy one in the Fleet panel.",
+      "notEnoughCash": "Not enough cash (need {{price}})",
+      "repaired": "Repaired: $t({{type}}) · −{{cost}}",
+      "repairNotEnoughCash": "Not enough cash to repair (need {{cost}})",
+      "breakdown": "Breakdown en route: +{{hours}}h delay, −{{cost}} for emergency fix"
+    }
+  },
+  "hr": {
+    "title": "Staff",
+    "summary": "{{count}} on the payroll · monthly {{salary}} · drivers: {{free}} of {{total}} free",
+    "role": {
+      "loader": "Loader",
+      "driver": "Driver",
+      "manager": "Manager",
+      "analyst": "Analyst"
+    },
+    "desc": {
+      "loader": "Reduces warehouse overflow penalty",
+      "driver": "Required to dispatch outbound shipments",
+      "manager": "+1 day to new contract deadlines",
+      "analyst": "Unlocks EOQ hints in Procurement"
+    },
+    "salaryLine": "Salary: {{salary}}/mo",
+    "feeLine": "Hire fee: {{fee}}",
+    "hire": "Hire",
+    "fire": "Fire",
+    "empty": "No employees yet",
+    "list": "Current staff",
+    "col": {
+      "name": "Name",
+      "role": "Role",
+      "salary": "Salary/mo",
+      "actions": ""
+    },
+    "toast": {
+      "hired": "Hired: $t({{role}}) — {{name}}",
+      "fired": "Fired: {{name}}",
+      "notEnoughCash": "Not enough cash to hire (need {{fee}})",
+      "driverBusy": "Driver is on a route — cannot fire right now"
+    }
   },
   "event": {
     "title": "Event",
@@ -162,7 +308,8 @@
       "expired": "Effect ended",
       "cost": "−{{amount}}",
       "revenue": "+{{amount}}",
-      "supplierAffected": "Supplier {{supplier}} hit by event"
+      "supplierAffected": "Supplier {{supplier}} hit by event",
+      "demandSpikeApplied": "Demand spike ×{{multiplier}}: {{count}} open contracts updated"
     }
   },
   "effectsBadge": {
@@ -178,6 +325,7 @@
     "common": {
       "product": "Product",
       "supplier": "Supplier",
+      "warehouse": "Warehouse",
       "compute": "Calculate",
       "autoFill": "Auto-fill",
       "showSteps": "Show steps",
@@ -222,9 +370,21 @@
     "order": "Order",
     "summary": "{{total}} • {{tons}} t • {{pallets}} pallets • arrives ~{{date}}",
     "category": "Category",
+    "eoqHint": "EOQ suggests: {{qty}} units (tap to apply)",
+    "priority": "Priority A",
+    "contractNeed": "Need ×{{qty}} for contracts",
+    "lockedHint": "{{count}} more suppliers unlock later (from month {{month}}).",
+    "effect": {
+      "delay": "Delay +{{days}} d",
+      "reliability": "Reliability −{{pct}}%",
+      "priceAll": "Prices +{{pct}}% (all)",
+      "priceSupplier": "Prices +{{pct}}%"
+    },
     "toast": {
       "placed": "Order placed: {{product}} × {{qty}} from {{supplier}}",
       "delayed": "Delivery delay: {{supplier}} late by {{hours}} h",
+      "dockQueue": "Docks are full — delivery queued for {{hours}} h (build more docks)",
+      "eoqGate": "Open the EOQ calculator first (Tools → EOQ) before ordering ≥{{threshold}} units",
       "routeBlocked": "Route blocked by event — cannot order",
       "delivered": "Delivery arrived: {{description}}",
       "notEnoughCash": "Not enough cash for procurement",
@@ -242,6 +402,23 @@
     "accept": "Accept",
     "fulfill": "Fulfill",
     "cancel": "Cancel",
+    "confirmCancelOfferedTitle": "Decline this offer?",
+    "confirmCancelOffered": "It disappears from the list. Reputation: {{rep}}.",
+    "confirmCancelAcceptedTitle": "Break this accepted contract?",
+    "confirmCancelAccepted": "Penalty: {{penalty}}. Reputation: {{rep}}.",
+    "confirmCancelAction": "Confirm",
+    "premium": "Premium",
+    "urgent": "Urgent",
+    "onboarding": "Starter",
+    "feasibility": {
+      "haveStock": "Enough stock",
+      "canBuy": "Can buy in time",
+      "mustStock": "Won't make it — need pre-stock",
+      "noSupplier": "No supplier — must pre-stock",
+      "stockNeed": "{{stock}} / {{need}} units",
+      "supplierLead": "Supplier {{lead}} d, deadline {{deadline}} d",
+      "noSupplierShort": "Deadline {{deadline}} d"
+    },
     "deadline": "Deadline: {{date}}",
     "acceptIn": "Accept by: {{date}}",
     "deliveryFrom": "Ship from",
@@ -273,6 +450,8 @@
     "col": {
       "product": "Product",
       "qty": "Qty",
+      "demand": "μ ± σ /d",
+      "ss": "SS",
       "pallets": "Pallets",
       "avgPrice": "Avg purchase",
       "value": "Value"
@@ -322,7 +501,27 @@
       "cantPlace": "Cannot build here",
       "notEnoughCash": "Not enough cash",
       "enterBuild": "Build mode",
-      "exitBuild": "Back to game"
+      "exitBuild": "Back to game",
+      "alreadyExists": "You already have a warehouse in this city",
+      "notEnoughOpen": "Not enough cash to open (need {{cost}})",
+      "opened": "Opened: {{name}} · −{{cost}}",
+      "zoneBonus": "Zone {{category}}: −{{pct}}% shipping (saved {{saved}} ₽)"
+    },
+    "openHere": "Open warehouse here",
+    "alreadyHere": "✓ Your warehouse is in this city",
+    "openBtn": "🏗 Open · {{cost}}",
+    "pallets": "pallets",
+    "mo": "mo",
+    "preset": {
+      "small": {
+        "name": "Small"
+      },
+      "medium": {
+        "name": "Medium"
+      },
+      "large": {
+        "name": "Large"
+      }
     }
   },
   "game": {

@@ -55,6 +55,7 @@ export function BuildSidebar() {
                   key={type}
                   role="button"
                   tabIndex={0}
+                  data-tutorial={`build-${type}`}
                   onClick={() => selectTool(type)}
                   onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
@@ -105,6 +106,7 @@ export function BuildSidebar() {
                 <button
                   key={String(tool)}
                   type="button"
+                  data-tutorial={`build-${tool}`}
                   onClick={() => selectTool(tool)}
                   className={cn(
                     'flex items-center gap-2 rounded-lg border-2 p-2 text-left text-sm transition',

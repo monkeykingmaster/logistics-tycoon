@@ -12,6 +12,8 @@ import { Button } from '@/ui/components/button';
 import { Badge } from '@/ui/components/badge';
 import { useGameStore } from '@/store/gameStore';
 import { getEventTemplate } from '@/data/eventTemplates';
+import { findCity } from '@/data/cities';
+import { findRouteById } from '@/data/routes';
 import type { EventEffect } from '@/core/types';
 import { formatMoney } from '@/lib/format';
 
@@ -21,21 +23,52 @@ const CATEGORY_KEY: Record<string, string> = {
   operational: 'event.categoryOperational',
 };
 
+function affectedCityNames(eff: EventEffect): string[] {
+  const names = new Set<string>();
+  if (eff.target.routesToCity) {
+    for (const cid of eff.target.routesToCity) {
+      const c = findCity(cid);
+      if (c) names.add(c.name);
+    }
+  }
+  if (eff.target.ids) {
+    for (const id of eff.target.ids) {
+      const route = findRouteById(id);
+      if (route) {
+        const fromC = findCity(route.fromCityId);
+        const toC = findCity(route.toCityId);
+        if (fromC) names.add(fromC.name);
+        if (toC) names.add(toC.name);
+      }
+    }
+  }
+  return [...names];
+}
+
 function describeStaticEffect(eff: EventEffect, t: (k: string) => string): string {
   const days = eff.durationDays > 0 ? `, ${eff.durationDays} дн` : '';
   switch (eff.type) {
     case 'price_increase':
       return `Цены ${eff.target.type === 'category' ? `(${eff.target.ids?.join(',')})` : eff.target.type === 'supplier' ? `(поставщик ${eff.target.ids?.join(',')})` : ''}: +${Math.round(eff.magnitude * 100)}%${days}`;
-    case 'route_block':
-      return `Маршрут заблокирован${days}`;
-    case 'route_delay':
-      return `Маршрут замедлен на +${Math.round(eff.magnitude * 100)}%${days}`;
+    case 'route_block': {
+      const cities = affectedCityNames(eff);
+      const where = cities.length > 0 ? ` (${cities.join(' ↔ ')})` : '';
+      return `Маршрут заблокирован${where}${days}`;
+    }
+    case 'route_delay': {
+      const cities = affectedCityNames(eff);
+      const where = cities.length > 0 ? ` (${cities.join(' ↔ ')})` : '';
+      return `Маршрут замедлен на +${Math.round(eff.magnitude * 100)}%${where}${days}`;
+    }
     case 'supplier_delay':
       return `Поставщик: +${eff.magnitude} дн lead time${days}`;
     case 'reliability_drop':
       return `Надёжность −${Math.round(eff.magnitude * 100)}%${days}`;
-    case 'capacity_loss':
-      return `Вместимость склада −${Math.round(eff.magnitude * 100)}%${days}`;
+    case 'capacity_loss': {
+      const cities = affectedCityNames(eff);
+      const where = cities.length > 0 ? ` (${cities.join(', ')})` : '';
+      return `Вместимость склада −${Math.round(eff.magnitude * 100)}%${where}${days}`;
+    }
     case 'demand_spike':
       return `Спрос ×${eff.magnitude.toFixed(1)}${days}`;
     case 'instant_cost':

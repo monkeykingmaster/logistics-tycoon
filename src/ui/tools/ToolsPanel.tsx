@@ -1,12 +1,10 @@
 import { useTranslation } from 'react-i18next';
-import { X } from 'lucide-react';
 import {
   Dialog,
   DialogContent,
   DialogHeader,
   DialogTitle,
 } from '@/ui/components/dialog';
-import { Button } from '@/ui/components/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/ui/components/tabs';
 import { EOQCalculator } from './EOQCalculator';
 import { ABCXYZAnalyzer } from './ABCXYZAnalyzer';
@@ -25,12 +23,7 @@ export function ToolsPanel({ open, onOpenChange, onApplyEOQ }: Props) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-3xl">
         <DialogHeader>
-          <DialogTitle className="flex items-center justify-between">
-            <span>{t('tools.title')}</span>
-            <Button variant="ghost" size="icon" onClick={() => onOpenChange(false)}>
-              <X className="h-4 w-4" />
-            </Button>
-          </DialogTitle>
+          <DialogTitle>{t('tools.title')}</DialogTitle>
         </DialogHeader>
         <Tabs defaultValue="eoq" className="w-full">
           <TabsList>

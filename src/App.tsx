@@ -18,20 +18,11 @@ export default function App() {
   // Show LoadingScreen on menu↔game / game↔teacher transitions.
   useEffect(() => {
     const prev = previousScreen.current;
-    if (prev !== screen) {
-      // Only show loading on meaningful transitions, not first paint
-      if (prev !== screen) {
-        setLoadingVisible(true);
-        const start = Date.now();
-        const t = setTimeout(() => {
-          const elapsed = Date.now() - start;
-          const remaining = Math.max(0, LOADING_MIN_MS - elapsed);
-          setTimeout(() => setLoadingVisible(false), remaining);
-        }, 0);
-        previousScreen.current = screen;
-        return () => clearTimeout(t);
-      }
-    }
+    if (prev === screen) return;
+    previousScreen.current = screen;
+    setLoadingVisible(true);
+    const handle = window.setTimeout(() => setLoadingVisible(false), LOADING_MIN_MS);
+    return () => window.clearTimeout(handle);
   }, [screen]);
 
   return (

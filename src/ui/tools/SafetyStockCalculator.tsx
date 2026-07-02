@@ -16,6 +16,7 @@ const LEVELS = Object.keys(Z_VALUES).map(Number).sort((a, b) => a - b);
 
 export function SafetyStockCalculator() {
   const { t } = useTranslation();
+  const markToolUsed = useGameStore((s) => s.markToolUsed);
   const [productId, setProductId] = useState(PRODUCTS[0]!.id);
   const [supplierId, setSupplierId] = useState(SUPPLIERS[0]!.id);
   const [sigma, setSigma] = useState(5);
@@ -34,6 +35,7 @@ export function SafetyStockCalculator() {
     if (!product) return;
     const std = estimateDailyDemandStdDev(useGameStore.getState(), product, 30);
     setSigma(Math.max(0.1, +std.toFixed(2)));
+    markToolUsed('ss');
   };
 
   const L = supplier?.leadTimeDays ?? 3;

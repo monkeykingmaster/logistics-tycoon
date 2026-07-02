@@ -1,18 +1,26 @@
 import Phaser from 'phaser';
 import { CITIES } from '@/data/cities';
 import { ROUTES } from '@/data/routes';
-import { latLonToMap, MAP_HEIGHT, MAP_WIDTH } from '@/core/routing/mapProjection';
 import { CAMERA_PAN_SPEED, CAMERA_ZOOM_MAX, CAMERA_ZOOM_MIN } from '@/data/balance';
 import { TRANSPORT_ICONS } from '@/data/transportModes';
 import { getShipmentProgress } from '@/core/routing/shipments';
 import { isRouteBlocked } from '@/core/events/eventEffects';
 import { useGameStore } from '@/store/gameStore';
+import { MAP_X_OFFSET } from '@/core/routing/mapProjection';
 import type { Shipment } from '@/core/types';
 
-const BG_COLOR = '#F5F0E5';
+// Map frame matches the rasterized SVG (1600×863, aspect 1.854).
+const MAP_WIDTH = 1600;
+const MAP_HEIGHT = 863;
+// Reserve space for the floating UI overlays so the silhouette / cities don't
+// sit under them after zoom-to-fit.
+const UI_LEFT_PADDING = 200; // left side-panel tabs
+const UI_TOP_PADDING = 80; // top HUD bar
+
+const BG_COLOR = '#F5F0E5'; // soft cream behind the silhouette
 const ROUTE_COLOR = 0x404040;
 const ROUTE_BLOCKED_COLOR = 0xe63946;
-const ROUTE_ALPHA = 0.25;
+const ROUTE_ALPHA = 0.35;
 const ROUTE_HOVER_ALPHA = 0.85;
 const ROUTE_BLOCKED_ALPHA = 0.75;
 const HUB_COLOR = 0xff8b3d;
@@ -60,6 +68,14 @@ export class MapScene extends Phaser.Scene {
     }
     this.cameras.main.setBounds(-200, -200, MAP_WIDTH + 400, MAP_HEIGHT + 400);
     this.cameras.main.centerOn(MAP_WIDTH / 2, MAP_HEIGHT / 2);
+    // B.2: zoom-to-fit — scale camera so the entire silhouette is visible on
+    // entry. We fit immediately AND on a short delay so the canvas has time
+    // to settle to its final size in RESIZE scale mode. Player can still
+    // wheel-zoom in/out from this baseline.
+    this.fitCameraToMap();
+    this.time.delayedCall(50, () => this.fitCameraToMap());
+    this.time.delayedCall(250, () => this.fitCameraToMap());
+    this.scale.on('resize', this.fitCameraToMap, this);
 
     this.input.on(
       'wheel',
@@ -120,21 +136,32 @@ export class MapScene extends Phaser.Scene {
   }
 
   private drawRussiaSilhouette() {
-    // SVG was preloaded in BootScene at 1600x700 (matches MAP_WIDTH/HEIGHT).
+    // SVG background — proper Russia silhouette. Image is shifted +80 east
+    // so the floating UI side-panel doesn't cover Kaliningrad/SPb. City
+    // mapX/mapY values in data/cities.ts are shifted by the same amount.
     if (this.textures.exists('russia-map')) {
-      const img = this.add.image(MAP_WIDTH / 2, MAP_HEIGHT / 2, 'russia-map');
+      const img = this.add.image(
+        MAP_WIDTH / 2 + MAP_X_OFFSET,
+        MAP_HEIGHT / 2,
+        'russia-map',
+      );
+      // The texture is rasterized at 2× resolution (3200×1726, see BootScene)
+      // so the silhouette stays crisp when the camera zooms in. Scale 0.5
+      // down to land it at the world's logical 1600×863 footprint.
+      img.setScale(0.5);
       img.setAlpha(0.95);
       this.mapLayer.add(img);
     }
   }
+
 
   private drawRoutes() {
     for (const route of ROUTES) {
       const from = CITIES.find((c) => c.id === route.fromCityId);
       const to = CITIES.find((c) => c.id === route.toCityId);
       if (!from || !to) continue;
-      const p1 = latLonToMap(from.lat, from.lon);
-      const p2 = latLonToMap(to.lat, to.lon);
+      const p1 = { x: from.mapX, y: from.mapY };
+      const p2 = { x: to.mapX, y: to.mapY };
 
       const g = this.add.graphics();
       g.lineStyle(2, ROUTE_COLOR, ROUTE_ALPHA);
@@ -160,6 +187,15 @@ export class MapScene extends Phaser.Scene {
       g.setData('routeId', route.id);
       g.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
         if (pointer.button !== 0) return;
+        // A.4 defence: if a React Dialog is currently open above the canvas
+        // (e.g. the City modal), ignore the canvas click. The Dialog overlay
+        // already blocks pointer events visually but Phaser's pointer is
+        // captured from the canvas DOM node directly.
+        if (typeof document !== 'undefined' &&
+            (document.querySelector('[role="dialog"][data-state="open"]') ||
+             document.querySelector('[role="alertdialog"][data-state="open"]'))) {
+          return;
+        }
         useGameStore.getState().openRouteModal(route.id);
       });
 
@@ -201,15 +237,16 @@ export class MapScene extends Phaser.Scene {
       const from = CITIES.find((c) => c.id === route.fromCityId);
       const to = CITIES.find((c) => c.id === route.toCityId);
       if (!from || !to) continue;
-      const p1 = latLonToMap(from.lat, from.lon);
-      const p2 = latLonToMap(to.lat, to.lon);
+      const p1 = { x: from.mapX, y: from.mapY };
+      const p2 = { x: to.mapX, y: to.mapY };
       entry.graphics.lineBetween(p1.x, p1.y, p2.x, p2.y);
     }
   }
 
   private drawCities() {
     for (const city of CITIES) {
-      const { x, y } = latLonToMap(city.lat, city.lon);
+      const x = city.mapX;
+      const y = city.mapY;
       const radius = 8 + city.demandMultiplier * 4;
 
       const baseColor = city.isPlayerHub ? HUB_COLOR : CITY_COLOR;
@@ -255,6 +292,11 @@ export class MapScene extends Phaser.Scene {
       });
       node.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
         if (pointer.button !== 0) return;
+        if (typeof document !== 'undefined' &&
+            (document.querySelector('[role="dialog"][data-state="open"]') ||
+             document.querySelector('[role="alertdialog"][data-state="open"]'))) {
+          return;
+        }
         useGameStore.getState().openCityModal(city.id);
       });
 
@@ -275,8 +317,8 @@ export class MapScene extends Phaser.Scene {
     const from = CITIES.find((c) => c.id === ship.fromCityId);
     const to = CITIES.find((c) => c.id === ship.toCityId);
     if (!from || !to) return;
-    const p1 = latLonToMap(from.lat, from.lon);
-    const p2 = latLonToMap(to.lat, to.lon);
+    const p1 = { x: from.mapX, y: from.mapY };
+    const p2 = { x: to.mapX, y: to.mapY };
     const t = getShipmentProgress(ship, gameDate);
     const x = p1.x + (p2.x - p1.x) * t;
     const y = p1.y + (p2.y - p1.y) * t;
@@ -286,9 +328,41 @@ export class MapScene extends Phaser.Scene {
     this.shipmentLayer.add(sprite);
   }
 
+  private fitCameraToMap() {
+    const size = this.scale.gameSize;
+    if (size.width <= 0 || size.height <= 0) return;
+    // Scale so the whole map fits the canvas area NOT covered by the floating
+    // left tabs and top HUD. Without this reservation, zoom-to-fit puts
+    // Kaliningrad/SPb under the side-panel. Fitting to the silhouette's
+    // *content* width (which is narrower than the full SVG by the ocean
+    // padding) gives a visibly larger map without clipping any city.
+    const usableW = Math.max(size.width - UI_LEFT_PADDING, 200);
+    const usableH = Math.max(size.height - UI_TOP_PADDING, 200);
+    // Silhouette content is ~95% of the image width and ~91% of its height
+    // (the SVG has light ocean margins). Zoom-to-fit the *content* instead of
+    // the whole image, then trust the side-panel reservation above to keep
+    // the leftmost city clear.
+    const contentW = MAP_WIDTH * 0.95;
+    const contentH = MAP_HEIGHT * 0.91;
+    const zoom = Math.min(usableW / contentW, usableH / contentH);
+    const clamped = Phaser.Math.Clamp(zoom, CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX);
+    this.cameras.main.setZoom(clamped);
+    // Shift the camera so the map's center lands at the center of the *usable*
+    // canvas (i.e. offset right by half the sidebar width, down by half the
+    // header height) instead of the raw canvas center.
+    const mapCenterX = MAP_WIDTH / 2 + MAP_X_OFFSET;
+    const mapCenterY = MAP_HEIGHT / 2;
+    this.cameras.main.centerOn(
+      mapCenterX - UI_LEFT_PADDING / (2 * clamped),
+      mapCenterY - UI_TOP_PADDING / (2 * clamped),
+    );
+  }
+
   private cleanup() {
     this.unsubShipments?.();
     this.unsubEffects?.();
     this.routeLines = [];
+    this.scale.off('resize', this.fitCameraToMap, this);
   }
 }
+

@@ -92,6 +92,9 @@ export function isInBounds(warehouse: Warehouse, x: number, y: number): boolean 
 /**
  * Validation for placing a new object. Caller still checks cash separately.
  * Object may sit on zone tiles but not on wall tiles or on other objects.
+ *
+ * Docks have an extra constraint: at least one of their footprint tiles must
+ * touch the warehouse border (truck has to reach them from outside).
  */
 export function canPlaceObject(
   warehouse: Warehouse,
@@ -100,12 +103,22 @@ export function canPlaceObject(
   rotation: Rotation,
 ): boolean {
   const tiles = getOccupiedTilesFor(spec, position, rotation);
+  let touchesEdge = false;
   for (const { x, y } of tiles) {
     if (!isInBounds(warehouse, x, y)) return false;
     const tileRow = warehouse.tiles[y];
     if (!tileRow) return false;
     if (tileRow[x] === 'wall') return false;
     if (isTileOccupied(warehouse, x, y)) return false;
+    if (
+      x === 0 ||
+      y === 0 ||
+      x === warehouse.gridWidth - 1 ||
+      y === warehouse.gridHeight - 1
+    ) {
+      touchesEdge = true;
+    }
   }
+  if (spec.type === 'dock' && !touchesEdge) return false;
   return true;
 }

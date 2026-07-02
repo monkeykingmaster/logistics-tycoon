@@ -8,6 +8,8 @@ interface Props {
   onOpenContracts: () => void;
   onOpenInventory: () => void;
   onOpenTools: () => void;
+  onOpenHR: () => void;
+  onOpenFleet: () => void;
 }
 
 export function TopBarButtons({
@@ -15,6 +17,8 @@ export function TopBarButtons({
   onOpenContracts,
   onOpenInventory,
   onOpenTools,
+  onOpenHR,
+  onOpenFleet,
 }: Props) {
   const { t } = useTranslation();
   const availableContracts = useGameStore((s) =>
@@ -23,6 +27,8 @@ export function TopBarButtons({
   const acceptedContracts = useGameStore((s) =>
     s.salesContracts.filter((c) => c.status === 'accepted').length,
   );
+  const employeesCount = useGameStore((s) => s.employees.length);
+  const vehiclesCount = useGameStore((s) => s.vehicles.length);
 
   return (
     <div className="pointer-events-auto fixed left-4 top-20 z-20 flex flex-col gap-2">
@@ -59,6 +65,34 @@ export function TopBarButtons({
         className="bg-white/90 shadow-md"
       >
         {t('topbar.inventory')}
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={onOpenHR}
+        className="relative bg-white/90 shadow-md"
+        data-tutorial="hr-btn"
+      >
+        {t('topbar.hr')}
+        {employeesCount > 0 && (
+          <Badge variant="secondary" className="ml-2 h-5 bg-brand-blue/10 text-brand-blue">
+            {employeesCount}
+          </Badge>
+        )}
+      </Button>
+      <Button
+        size="sm"
+        variant="outline"
+        onClick={onOpenFleet}
+        className="relative bg-white/90 shadow-md"
+        data-tutorial="fleet-btn"
+      >
+        {t('topbar.fleet')}
+        {vehiclesCount > 0 && (
+          <Badge variant="secondary" className="ml-2 h-5 bg-brand-blue/10 text-brand-blue">
+            {vehiclesCount}
+          </Badge>
+        )}
       </Button>
       <Button
         size="sm"

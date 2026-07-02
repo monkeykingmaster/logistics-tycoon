@@ -79,7 +79,7 @@ export interface EventSchedulerState {
   triggerCountThisMonth: number;
   lastEventId: string | null;
 }
-export type GameSpeed = 'paused' | 'normal' | 'fast' | 'ultra';
+export type GameSpeed = 'paused' | 'slow' | 'normal' | 'fast' | 'ultra';
 export type GameStatus = 'menu' | 'playing' | 'paused' | 'victory' | 'gameover';
 export type Screen = 'menu' | 'game' | 'teacher';
 export type ToastType = 'info' | 'success' | 'warning' | 'error';
@@ -92,6 +92,10 @@ export interface CityNode {
   nameEn: string;
   lat: number;
   lon: number;
+  /** Direct pixel position on the stylized map (1600×900 frame).
+   *  Hand-tuned for a custom procedural silhouette. */
+  mapX: number;
+  mapY: number;
   demandMultiplier: number;
   /** 0..1 — feeds into event probability later */
   riskLevel: number;
@@ -229,6 +233,14 @@ export interface SalesContract {
   acceptedDate?: string;
   fulfilledDate?: string;
   fulfilledByShipmentId?: string;
+  /** Premium contracts unlock at reputation > 75: +40% price, −1 fulfill day, +50% penalty. */
+  isPremium?: boolean;
+  /** D.5: urgent contracts are issued when the player has recent sales of a
+   *  product but is currently below SS — customers expect them to be ready. */
+  isUrgent?: boolean;
+  /** Onboarding contracts have a guaranteed-fulfillable long deadline so a
+   *  first-time player can experience the buy→ship loop without losing. */
+  isOnboarding?: boolean;
 }
 
 export type WarehouseTileType = 'empty' | 'wall' | 'zone-a' | 'zone-b' | 'zone-c';
@@ -284,46 +296,62 @@ export interface BuildModeState {
   previousSpeed: GameSpeed | null;
 }
 
+export type VehicleStatus = 'idle' | 'enroute' | 'maintenance';
+
 export interface Vehicle {
   id: string;
-  type: string;
+  /** Mirrors TransportModeType: this vehicle only carries its-mode shipments. */
+  type: TransportModeType;
   capacityTons: number;
-  speedKmh: number;
-  fuelPerKm: number;
-  homeCityId: string;
-  status: 'idle' | 'enroute' | 'maintenance';
-  routeId?: string;
+  homeWarehouseId: string;
+  status: VehicleStatus;
+  /** 0..100 — 100 is brand new */
+  conditionPct: number;
+  /** original buy price in ₽ — used for resale and repair math */
+  purchasePrice: number;
+  /** id of the shipment currently using this vehicle (when status='enroute') */
+  shipmentId?: string;
+}
+
+export type EmployeeRole = 'loader' | 'driver' | 'manager' | 'analyst';
+
+export type ReputationReason = 'fulfill' | 'fail' | 'cancel' | 'event';
+
+export type AlertKind = 'belowSS' | 'contractDueSoon' | 'noDriver' | 'vehicleBroken';
+
+export interface Alert {
+  id: string;
+  kind: AlertKind;
+  /** ISO timestamp when first detected */
+  detectedAt: string;
+  /** human-readable / i18n key context */
+  productId?: string;
+  warehouseId?: string;
+  contractId?: string;
+  /** for belowSS: current inventory units */
+  currentQty?: number;
+  /** for belowSS: recommended safety stock */
+  recommendedSS?: number;
+}
+
+export interface ReputationDelta {
+  /** ISO timestamp in game time */
+  date: string;
+  /** signed integer delta */
+  delta: number;
+  reason: ReputationReason;
+  /** contract id or event id, when known */
+  refId?: string;
 }
 
 export interface Employee {
   id: string;
   name: string;
-  role: 'loader' | 'driver' | 'manager' | 'analyst';
+  role: EmployeeRole;
+  /** monthly salary, ₽ */
   salary: number;
-  hiredAt: Date;
-}
-
-export interface Contract {
-  id: string;
-  customerCity: string;
-  productId: string;
-  quantityPerMonth: number;
-  pricePerUnit: number;
-  startsAt: Date;
-  endsAt: Date;
-  penalty: number;
-}
-
-export interface Order {
-  id: string;
-  contractId?: string;
-  fromCityId: string;
-  toCityId: string;
-  productId: string;
-  quantity: number;
-  status: 'pending' | 'inTransit' | 'delivered' | 'failed';
-  createdAt: Date;
-  deliveredAt?: Date;
+  /** ISO timestamp of hire */
+  hiredAt: string;
 }
 
 export interface Player {
@@ -370,6 +398,19 @@ export interface GameState {
   assets: CompanyAssets;
   monthsCompleted: number;
   gameOverReason: GameOverReason | null;
+  /** 0..100 — reputation score; gates premium contracts and price multipliers. */
+  reputation: number;
+  /** time-stamped reputation deltas — used for HUD trend arrow (last 7 days). */
+  reputationHistory: ReputationDelta[];
+  /** actionable warnings surfaced on the HUD / AlertsPanel */
+  alerts: Alert[];
+  /** id → claimed: completed quests the player has already redeemed for the bonus */
+  questClaimed: Record<string, boolean>;
+  /** Number of times the player has opened/used each academic tool. Gates
+   *  large procurement orders (must use EOQ first) and surfaces feed-hints. */
+  toolUsage: { eoq: number; abcxyz: number; ss: number };
+  employees: Employee[];
+  vehicles: Vehicle[];
   warehouses: Warehouse[];
   activeWarehouseId: string;
   buildMode: BuildModeState;

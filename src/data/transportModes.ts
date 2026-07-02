@@ -12,7 +12,8 @@ export const TRANSPORT_MODES: Record<TransportModeType, TransportMode> = {
   rail: {
     type: 'rail',
     speed: 50,
-    costPerKmTon: 3,
+    // D.1 tuning: ×0.5 so rail/sea are economically viable on long hauls.
+    costPerKmTon: 1.5,
     capacityTons: 60,
     fixedCost: 15_000,
     reliability: 0.95,
@@ -20,7 +21,8 @@ export const TRANSPORT_MODES: Record<TransportModeType, TransportMode> = {
   sea: {
     type: 'sea',
     speed: 30,
-    costPerKmTon: 1.5,
+    // D.1 tuning: ×0.5 to reward patient long-distance shipping via sea.
+    costPerKmTon: 0.75,
     capacityTons: 200,
     fixedCost: 50_000,
     reliability: 0.88,
